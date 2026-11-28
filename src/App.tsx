@@ -134,6 +134,12 @@ export default function App() {
   const [banner, setBanner] = useState<BannerState>({ kind: 'idle' });
 
   useEffect(() => {
+    if (banner.kind !== 'success') return;
+    const t = window.setTimeout(() => setBanner({ kind: 'idle' }), 10000);
+    return () => window.clearTimeout(t);
+  }, [banner]);
+
+  useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, darkMode ? 'dark' : 'light');

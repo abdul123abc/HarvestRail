@@ -99,6 +99,25 @@ export const RoleLanding: React.FC<RoleLandingProps> = ({
         )}
       </div>
 
+      <ol className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 text-sm">
+        {[
+          'Cooperative logs batch',
+          'Inspector confirms quality',
+          'Buyer locks SOL in escrow',
+          'Inspector confirms delivery',
+          'Cooperative gets paid',
+        ].map((step, idx) => (
+          <li key={step} className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <span className="px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
+              {step}
+            </span>
+            {idx < 4 && (
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true" />
+            )}
+          </li>
+        ))}
+      </ol>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {ROLE_CARDS.map((card, idx) => {
           const meta = ROLE_META[card.id];
