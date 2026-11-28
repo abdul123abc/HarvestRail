@@ -1,0 +1,1179 @@
+{
+  "version": "0.1.0",
+  "name": "harvestrail",
+  "instructions": [
+    {
+      "name": "initializeRegistry",
+      "accounts": [
+        {
+          "name": "registry",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "authority",
+          "isMut": true,
+          "isSigner": true
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "registerSelf",
+      "accounts": [
+        {
+          "name": "profile",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "signer",
+          "isMut": true,
+          "isSigner": true
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false
+        }
+      ],
+      "args": [
+        {
+          "name": "role",
+          "type": {
+            "defined": "ActorRole"
+          }
+        }
+      ]
+    },
+    {
+      "name": "approveVerifier",
+      "accounts": [
+        {
+          "name": "registry",
+          "isMut": false,
+          "isSigner": false
+        },
+        {
+          "name": "verifierProfile",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "authority",
+          "isMut": true,
+          "isSigner": true
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false
+        }
+      ],
+      "args": [
+        {
+          "name": "verifierWallet",
+          "type": "publicKey"
+        }
+      ]
+    },
+    {
+      "name": "revokeVerifier",
+      "accounts": [
+        {
+          "name": "registry",
+          "isMut": false,
+          "isSigner": false
+        },
+        {
+          "name": "verifierProfile",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "authority",
+          "isMut": false,
+          "isSigner": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "createBatch",
+      "accounts": [
+        {
+          "name": "farmerProfile",
+          "isMut": false,
+          "isSigner": false
+        },
+        {
+          "name": "batch",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "farmer",
+          "isMut": true,
+          "isSigner": true
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false
+        }
+      ],
+      "args": [
+        {
+          "name": "batchId",
+          "type": "u64"
+        },
+        {
+          "name": "cropType",
+          "type": "string"
+        },
+        {
+          "name": "priceLamports",
+          "type": "u64"
+        },
+        {
+          "name": "bagCount",
+          "type": "u32"
+        },
+        {
+          "name": "bagWeightKg",
+          "type": "u32"
+        },
+        {
+          "name": "harvestDate",
+          "type": "i64"
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "gradeClaim",
+          "type": "string"
+        },
+        {
+          "name": "moistureNote",
+          "type": "string"
+        },
+        {
+          "name": "evidenceHash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "evidenceType",
+          "type": {
+            "defined": "EvidenceType"
+          }
+        }
+      ]
+    },
+    {
+      "name": "attestBatch",
+      "accounts": [
+        {
+          "name": "verifierProfile",
+          "isMut": false,
+          "isSigner": false
+        },
+        {
+          "name": "batch",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "verifier",
+          "isMut": false,
+          "isSigner": true
+        }
+      ],
+      "args": [
+        {
+          "name": "attestedGrade",
+          "type": "string"
+        },
+        {
+          "name": "attestedMoistureNote",
+          "type": "string"
+        },
+        {
+          "name": "evidenceHash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "evidenceType",
+          "type": {
+            "defined": "EvidenceType"
+          }
+        }
+      ]
+    },
+    {
+      "name": "fundEscrow",
+      "accounts": [
+        {
+          "name": "buyerProfile",
+          "isMut": false,
+          "isSigner": false
+        },
+        {
+          "name": "batch",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "order",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "vault",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "buyer",
+          "isMut": true,
+          "isSigner": true
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false
+        }
+      ],
+      "args": [
+        {
+          "name": "amountLamports",
+          "type": "u64"
+        },
+        {
+          "name": "deliveryDeadline",
+          "type": "i64"
+        },
+        {
+          "name": "acceptanceWindowSecs",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "attestDelivery",
+      "accounts": [
+        {
+          "name": "verifierProfile",
+          "isMut": false,
+          "isSigner": false
+        },
+        {
+          "name": "batch",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "order",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "verifier",
+          "isMut": false,
+          "isSigner": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "acceptDelivery",
+      "accounts": [
+        {
+          "name": "batch",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "order",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "vault",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "farmer",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "buyer",
+          "isMut": false,
+          "isSigner": true
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "settleOrder",
+      "accounts": [
+        {
+          "name": "batch",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "order",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "vault",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "farmer",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "caller",
+          "isMut": false,
+          "isSigner": true
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "refundBuyer",
+      "accounts": [
+        {
+          "name": "batch",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "order",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "vault",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "buyer",
+          "isMut": true,
+          "isSigner": true
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "raiseDispute",
+      "accounts": [
+        {
+          "name": "order",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "buyer",
+          "isMut": false,
+          "isSigner": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "resolveDispute",
+      "accounts": [
+        {
+          "name": "registry",
+          "isMut": false,
+          "isSigner": false
+        },
+        {
+          "name": "batch",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "order",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "vault",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "farmer",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "buyer",
+          "isMut": true,
+          "isSigner": false
+        },
+        {
+          "name": "authority",
+          "isMut": false,
+          "isSigner": true
+        },
+        {
+          "name": "systemProgram",
+          "isMut": false,
+          "isSigner": false
+        }
+      ],
+      "args": [
+        {
+          "name": "payFarmer",
+          "type": "bool"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "RegistryConfig",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "publicKey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ActorProfile",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "wallet",
+            "type": "publicKey"
+          },
+          {
+            "name": "role",
+            "type": {
+              "defined": "ActorRole"
+            }
+          },
+          {
+            "name": "active",
+            "type": "bool"
+          },
+          {
+            "name": "approver",
+            "type": "publicKey"
+          },
+          {
+            "name": "registeredAt",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CropBatch",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "batchId",
+            "type": "u64"
+          },
+          {
+            "name": "farmer",
+            "type": "publicKey"
+          },
+          {
+            "name": "cropType",
+            "type": "string"
+          },
+          {
+            "name": "priceLamports",
+            "type": "u64"
+          },
+          {
+            "name": "bagCount",
+            "type": "u32"
+          },
+          {
+            "name": "bagWeightKg",
+            "type": "u32"
+          },
+          {
+            "name": "totalWeightKg",
+            "type": "u64"
+          },
+          {
+            "name": "harvestDate",
+            "type": "i64"
+          },
+          {
+            "name": "location",
+            "type": "string"
+          },
+          {
+            "name": "grade",
+            "type": "string"
+          },
+          {
+            "name": "moistureNote",
+            "type": "string"
+          },
+          {
+            "name": "farmerEvidenceHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "farmerEvidenceType",
+            "type": {
+              "defined": "EvidenceType"
+            }
+          },
+          {
+            "name": "farmerEvidenceAt",
+            "type": "i64"
+          },
+          {
+            "name": "verifier",
+            "type": {
+              "option": "publicKey"
+            }
+          },
+          {
+            "name": "attestedGrade",
+            "type": "string"
+          },
+          {
+            "name": "attestedMoistureNote",
+            "type": "string"
+          },
+          {
+            "name": "verifierEvidenceHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "verifierEvidenceType",
+            "type": {
+              "defined": "EvidenceType"
+            }
+          },
+          {
+            "name": "verifierAttestedAt",
+            "type": {
+              "option": "i64"
+            }
+          },
+          {
+            "name": "stage",
+            "type": {
+              "defined": "BatchStage"
+            }
+          },
+          {
+            "name": "createdAt",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EscrowOrder",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "batch",
+            "type": "publicKey"
+          },
+          {
+            "name": "farmer",
+            "type": "publicKey"
+          },
+          {
+            "name": "buyer",
+            "type": "publicKey"
+          },
+          {
+            "name": "amountLamports",
+            "type": "u64"
+          },
+          {
+            "name": "deliveryDeadline",
+            "type": "i64"
+          },
+          {
+            "name": "acceptanceWindowSecs",
+            "type": "i64"
+          },
+          {
+            "name": "deliveryAttested",
+            "type": "bool"
+          },
+          {
+            "name": "deliveryAttestedAt",
+            "type": {
+              "option": "i64"
+            }
+          },
+          {
+            "name": "deliveryVerifier",
+            "type": {
+              "option": "publicKey"
+            }
+          },
+          {
+            "name": "disputed",
+            "type": "bool"
+          },
+          {
+            "name": "settled",
+            "type": "bool"
+          },
+          {
+            "name": "settledAt",
+            "type": {
+              "option": "i64"
+            }
+          },
+          {
+            "name": "vaultBump",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    }
+  ],
+  "types": [
+    {
+      "name": "ActorRole",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Farmer"
+          },
+          {
+            "name": "Buyer"
+          },
+          {
+            "name": "Verifier"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EvidenceType",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Photo"
+          },
+          {
+            "name": "Pdf"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BatchStage",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Created"
+          },
+          {
+            "name": "Verified"
+          },
+          {
+            "name": "EscrowFunded"
+          },
+          {
+            "name": "DeliveryAttested"
+          },
+          {
+            "name": "Paid"
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "name": "ActorRegistered",
+      "fields": [
+        {
+          "name": "wallet",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "role",
+          "type": {
+            "defined": "ActorRole"
+          },
+          "index": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "index": false
+        },
+        {
+          "name": "timestamp",
+          "type": "i64",
+          "index": false
+        }
+      ]
+    },
+    {
+      "name": "VerifierStatusChanged",
+      "fields": [
+        {
+          "name": "wallet",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "index": false
+        },
+        {
+          "name": "authority",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "timestamp",
+          "type": "i64",
+          "index": false
+        }
+      ]
+    },
+    {
+      "name": "BatchCreated",
+      "fields": [
+        {
+          "name": "batch",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "farmer",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "totalWeightKg",
+          "type": "u64",
+          "index": false
+        },
+        {
+          "name": "priceLamports",
+          "type": "u64",
+          "index": false
+        },
+        {
+          "name": "timestamp",
+          "type": "i64",
+          "index": false
+        }
+      ]
+    },
+    {
+      "name": "BatchAttested",
+      "fields": [
+        {
+          "name": "batch",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "verifier",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "attestedGrade",
+          "type": "string",
+          "index": false
+        },
+        {
+          "name": "timestamp",
+          "type": "i64",
+          "index": false
+        }
+      ]
+    },
+    {
+      "name": "EscrowFunded",
+      "fields": [
+        {
+          "name": "order",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "batch",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "buyer",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "farmer",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "amountLamports",
+          "type": "u64",
+          "index": false
+        },
+        {
+          "name": "timestamp",
+          "type": "i64",
+          "index": false
+        }
+      ]
+    },
+    {
+      "name": "DeliveryAttested",
+      "fields": [
+        {
+          "name": "order",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "verifier",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "timestamp",
+          "type": "i64",
+          "index": false
+        }
+      ]
+    },
+    {
+      "name": "OrderSettled",
+      "fields": [
+        {
+          "name": "order",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "farmer",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "amountLamports",
+          "type": "u64",
+          "index": false
+        },
+        {
+          "name": "settledBy",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "timestamp",
+          "type": "i64",
+          "index": false
+        }
+      ]
+    },
+    {
+      "name": "OrderRefunded",
+      "fields": [
+        {
+          "name": "order",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "batch",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "buyer",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "amountLamports",
+          "type": "u64",
+          "index": false
+        },
+        {
+          "name": "timestamp",
+          "type": "i64",
+          "index": false
+        }
+      ]
+    },
+    {
+      "name": "OrderDisputed",
+      "fields": [
+        {
+          "name": "order",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "buyer",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "timestamp",
+          "type": "i64",
+          "index": false
+        }
+      ]
+    },
+    {
+      "name": "DisputeResolved",
+      "fields": [
+        {
+          "name": "order",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "payFarmer",
+          "type": "bool",
+          "index": false
+        },
+        {
+          "name": "amountLamports",
+          "type": "u64",
+          "index": false
+        },
+        {
+          "name": "authority",
+          "type": "publicKey",
+          "index": false
+        },
+        {
+          "name": "timestamp",
+          "type": "i64",
+          "index": false
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "UnauthorizedAdmin",
+      "msg": "Only the hardcoded ADMIN_PUBKEY can initialize the registry."
+    },
+    {
+      "code": 6001,
+      "name": "VerifierRequiresAdminApproval",
+      "msg": "Verifiers cannot self-register; registry admin approval is required."
+    },
+    {
+      "code": 6002,
+      "name": "NotAVerifier",
+      "msg": "Account is not a verifier."
+    },
+    {
+      "code": 6003,
+      "name": "CannotConvertActorRole",
+      "msg": "Existing Farmer or Buyer profile cannot be converted into a Verifier."
+    },
+    {
+      "code": 6004,
+      "name": "UnauthorizedFarmer",
+      "msg": "Unauthorized or inactive farmer."
+    },
+    {
+      "code": 6005,
+      "name": "UnauthorizedVerifier",
+      "msg": "Unauthorized or inactive verifier."
+    },
+    {
+      "code": 6006,
+      "name": "UnauthorizedBuyer",
+      "msg": "Unauthorized or inactive buyer."
+    },
+    {
+      "code": 6007,
+      "name": "InvalidQuantity",
+      "msg": "Bag count and bag weight must be greater than zero."
+    },
+    {
+      "code": 6008,
+      "name": "InvalidStringField",
+      "msg": "String field is empty or exceeds max length."
+    },
+    {
+      "code": 6009,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow."
+    },
+    {
+      "code": 6010,
+      "name": "InvalidBatchStage",
+      "msg": "Batch is not in the required stage for this action."
+    },
+    {
+      "code": 6011,
+      "name": "BuyerCannotBeFarmer",
+      "msg": "Buyer wallet cannot be the same as the farmer wallet."
+    },
+    {
+      "code": 6012,
+      "name": "EscrowAmountTooSmall",
+      "msg": "Escrow amount must be at least 0.001 SOL."
+    },
+    {
+      "code": 6013,
+      "name": "PriceBelowAsking",
+      "msg": "Escrow amount is below the farmer's asking price."
+    },
+    {
+      "code": 6014,
+      "name": "InvalidAcceptanceWindow",
+      "msg": "Acceptance window must be between 30 seconds and 30 days."
+    },
+    {
+      "code": 6015,
+      "name": "InvalidDeadline",
+      "msg": "Delivery deadline must be in the future and within 90 days."
+    },
+    {
+      "code": 6016,
+      "name": "OrderCannotBeAttested",
+      "msg": "Order cannot be attested because it is already settled or disputed."
+    },
+    {
+      "code": 6017,
+      "name": "VerifierCannotBeParty",
+      "msg": "Verifier cannot be the farmer or buyer on the same order."
+    },
+    {
+      "code": 6018,
+      "name": "DeliveryAlreadyAttested",
+      "msg": "Delivery has already been attested."
+    },
+    {
+      "code": 6019,
+      "name": "AlreadySettledOrDisputed",
+      "msg": "Order is already settled or disputed."
+    },
+    {
+      "code": 6020,
+      "name": "DeliveryNotAttested",
+      "msg": "Delivery must be attested before this action."
+    },
+    {
+      "code": 6021,
+      "name": "AcceptanceWindowActive",
+      "msg": "Acceptance window has not elapsed yet."
+    },
+    {
+      "code": 6022,
+      "name": "AcceptanceWindowElapsed",
+      "msg": "Acceptance window has already elapsed; dispute is no longer allowed."
+    },
+    {
+      "code": 6023,
+      "name": "DeadlineNotReached",
+      "msg": "Delivery deadline has not passed yet for a buyer refund."
+    },
+    {
+      "code": 6024,
+      "name": "OrderNotDisputed",
+      "msg": "Order is not currently disputed."
+    },
+    {
+      "code": 6025,
+      "name": "InvalidFarmerPayout",
+      "msg": "Payout wallet must match the farmer on the batch."
+    }
+  ]
+}

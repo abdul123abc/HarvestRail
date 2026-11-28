@@ -1,16 +1,31 @@
 use anchor_lang::prelude::*;
 use anchor_lang::system_program;
 
-declare_id!("HrvsR11111111111111111111111111111111111111");
+declare_id!("9z6trZSUyzUecKa4NuCBBjhNR89o2dZQsCjQzZc38rbW");
+
+/// Registry Admin wallet allowed to call `initialize_registry`: 5KqCHB6oBEnvjzNmwbjqYELxyKQ69ddFVpNiaHhHYFnv
+const ADMIN_PUBKEY_BYTES: [u8; 32] = [
+    64, 65, 178, 39, 241, 209, 83, 16, 123, 149, 198, 68, 4, 49, 1, 220, 125, 46, 25, 169, 56, 179,
+    244, 157, 137, 19, 1, 202, 222, 111, 68, 183,
+];
 
 const MIN_ESCROW_LAMPORTS: u64 = 1_000_000; // 0.001 SOL
+/// Demo-friendly minimum acceptance window (30s). Production deployments should enforce 24-72 hours.
+const MIN_WINDOW_SECS: i64 = 30;
+const MAX_WINDOW_SECS: i64 = 30 * 24 * 60 * 60; // 30 days
+const MAX_DEADLINE_HORIZON_SECS: i64 = 90 * 24 * 60 * 60; // 90 days
 
 #[program]
 pub mod harvestrail {
     use super::*;
 
-    /// Deployer initializes the registry authority.
+    /// Locked registry initializer: only ADMIN_PUBKEY_BYTES can initialize once.
     pub fn initialize_registry(ctx: Context<InitializeRegistry>) -> Result<()> {
+        require!(
+            ctx.accounts.authority.key().to_bytes() == ADMIN_PUBKEY_BYTES,
+            HarvestError::UnauthorizedAdmin
+        );
+
         let registry = &mut ctx.accounts.registry;
         registry.authority = ctx.accounts.authority.key();
         registry.bump = ctx.bumps.registry;
@@ -43,19 +58,27 @@ pub mod harvestrail {
     }
 
     /// Registry authority approves or re-activates a verifier profile.
+    /// Existing Farmers or Buyers cannot be converted into Verifiers.
     pub fn approve_verifier(
         ctx: Context<ManageVerifier>,
         verifier_wallet: Pubkey,
     ) -> Result<()> {
         let clock = Clock::get()?;
         let profile = &mut ctx.accounts.verifier_profile;
+
+        if profile.registered_at != 0 {
+            require!(
+                profile.role == ActorRole::Verifier,
+                HarvestError::CannotConvertActorRole
+            );
+        } else {
+            profile.registered_at = clock.unix_timestamp;
+        }
+
         profile.wallet = verifier_wallet;
         profile.role = ActorRole::Verifier;
         profile.active = true;
         profile.approver = ctx.accounts.authority.key();
-        if profile.registered_at == 0 {
-            profile.registered_at = clock.unix_timestamp;
-        }
         profile.bump = ctx.bumps.verifier_profile;
 
         emit!(VerifierStatusChanged {
@@ -86,10 +109,13 @@ pub mod harvestrail {
         Ok(())
     }
 
-    /// Farmer creates a Maize batch passport with canonical kg math and SHA-256 evidence hash.
+    /// Farmer/cooperative creates a crop batch passport with crop type, asking price,
+    /// canonical kg math, and local SHA-256 evidence fingerprint.
     pub fn create_batch(
         ctx: Context<CreateBatch>,
         batch_id: u64,
+        crop_type: String,
+        price_lamports: u64,
         bag_count: u32,
         bag_weight_kg: u32,
         harvest_date: i64,
@@ -103,6 +129,14 @@ pub mod harvestrail {
         require!(
             farmer_profile.role == ActorRole::Farmer && farmer_profile.active,
             HarvestError::UnauthorizedFarmer
+        );
+        require!(
+            !crop_type.trim().is_empty() && crop_type.len() <= 16,
+            HarvestError::InvalidStringField
+        );
+        require!(
+            price_lamports >= MIN_ESCROW_LAMPORTS,
+            HarvestError::EscrowAmountTooSmall
         );
         require!(
             bag_count > 0 && bag_weight_kg > 0,
@@ -126,7 +160,8 @@ pub mod harvestrail {
         let batch = &mut ctx.accounts.batch;
         batch.batch_id = batch_id;
         batch.farmer = ctx.accounts.farmer.key();
-        batch.crop_type = "Maize".to_string();
+        batch.crop_type = crop_type;
+        batch.price_lamports = price_lamports;
         batch.bag_count = bag_count;
         batch.bag_weight_kg = bag_weight_kg;
         batch.total_weight_kg = total_weight_kg;
@@ -151,12 +186,13 @@ pub mod harvestrail {
             batch: batch.key(),
             farmer: batch.farmer,
             total_weight_kg,
+            price_lamports,
             timestamp: clock.unix_timestamp,
         });
         Ok(())
     }
 
-    /// Approved active verifier attests quantity/grade and inspection PDF hash.
+    /// Approved active verifier inspects quality and records inspection fingerprint.
     pub fn attest_batch(
         ctx: Context<AttestBatch>,
         attested_grade: String,
@@ -202,7 +238,7 @@ pub mod harvestrail {
         Ok(())
     }
 
-    /// Active buyer funds a SOL escrow PDA tied strictly to the attested batch and its farmer.
+    /// Active buyer funds a SOL escrow vault locked to the batch's farmer and asking price.
     pub fn fund_escrow(
         ctx: Context<FundEscrow>,
         amount_lamports: u64,
@@ -229,13 +265,22 @@ pub mod harvestrail {
             HarvestError::EscrowAmountTooSmall
         );
         require!(
-            acceptance_window_secs > 0,
+            amount_lamports >= batch.price_lamports,
+            HarvestError::PriceBelowAsking
+        );
+        require!(
+            acceptance_window_secs >= MIN_WINDOW_SECS
+                && acceptance_window_secs <= MAX_WINDOW_SECS,
             HarvestError::InvalidAcceptanceWindow
         );
 
         let clock = Clock::get()?;
+        let max_deadline = clock
+            .unix_timestamp
+            .checked_add(MAX_DEADLINE_HORIZON_SECS)
+            .ok_or(HarvestError::MathOverflow)?;
         require!(
-            delivery_deadline > clock.unix_timestamp,
+            delivery_deadline > clock.unix_timestamp && delivery_deadline <= max_deadline,
             HarvestError::InvalidDeadline
         );
 
@@ -279,7 +324,7 @@ pub mod harvestrail {
         Ok(())
     }
 
-    /// Stage 1 of delivery confirmation: active verifier attests delivery occurred.
+    /// Stage 1 of delivery confirmation: independent active verifier confirms delivery occurred.
     pub fn attest_delivery(ctx: Context<AttestDelivery>) -> Result<()> {
         let verifier_profile = &ctx.accounts.verifier_profile;
         require!(
@@ -289,6 +334,12 @@ pub mod harvestrail {
 
         let order = &mut ctx.accounts.order;
         let batch = &mut ctx.accounts.batch;
+        let verifier_key = ctx.accounts.verifier.key();
+
+        require!(
+            verifier_key != batch.farmer && verifier_key != order.buyer,
+            HarvestError::VerifierCannotBeParty
+        );
         require!(
             !order.settled && !order.disputed,
             HarvestError::OrderCannotBeAttested
@@ -305,12 +356,12 @@ pub mod harvestrail {
         let clock = Clock::get()?;
         order.delivery_attested = true;
         order.delivery_attested_at = Some(clock.unix_timestamp);
-        order.delivery_verifier = Some(ctx.accounts.verifier.key());
+        order.delivery_verifier = Some(verifier_key);
         batch.stage = BatchStage::DeliveryAttested;
 
         emit!(DeliveryAttested {
             order: order.key(),
-            verifier: ctx.accounts.verifier.key(),
+            verifier: verifier_key,
             timestamp: clock.unix_timestamp,
         });
         Ok(())
@@ -321,13 +372,16 @@ pub mod harvestrail {
         let order = &mut ctx.accounts.order;
         let batch = &mut ctx.accounts.batch;
 
-        require!(!order.settled && !order.disputed, HarvestError::AlreadySettledOrDisputed);
+        require!(
+            !order.settled && !order.disputed,
+            HarvestError::AlreadySettledOrDisputed
+        );
         require!(
             batch.stage == BatchStage::EscrowFunded || batch.stage == BatchStage::DeliveryAttested,
             HarvestError::InvalidBatchStage
         );
 
-        release_vault_to_farmer(
+        transfer_from_vault(
             &ctx.accounts.vault.to_account_info(),
             &ctx.accounts.farmer.to_account_info(),
             &ctx.accounts.system_program.to_account_info(),
@@ -351,12 +405,15 @@ pub mod harvestrail {
         Ok(())
     }
 
-    /// Stage 2B: After acceptance window passes, anyone can settle if delivery was attested and no dispute exists.
+    /// Stage 2B: After acceptance window passes, anyone can settle if delivery was attested and not disputed.
     pub fn settle_order(ctx: Context<SettleOrder>) -> Result<()> {
         let order = &mut ctx.accounts.order;
         let batch = &mut ctx.accounts.batch;
 
-        require!(!order.settled && !order.disputed, HarvestError::AlreadySettledOrDisputed);
+        require!(
+            !order.settled && !order.disputed,
+            HarvestError::AlreadySettledOrDisputed
+        );
         require!(order.delivery_attested, HarvestError::DeliveryNotAttested);
 
         let attested_at = order
@@ -371,7 +428,7 @@ pub mod harvestrail {
             HarvestError::AcceptanceWindowActive
         );
 
-        release_vault_to_farmer(
+        transfer_from_vault(
             &ctx.accounts.vault.to_account_info(),
             &ctx.accounts.farmer.to_account_info(),
             &ctx.accounts.system_program.to_account_info(),
@@ -393,11 +450,135 @@ pub mod harvestrail {
         });
         Ok(())
     }
+
+    /// Buyer refund path: if delivery deadline passed without delivery attestation,
+    /// returns full vault balance to buyer, resets batch to Verified, and closes order to buyer.
+    pub fn refund_buyer(ctx: Context<RefundBuyer>) -> Result<()> {
+        let order = &ctx.accounts.order;
+        let batch = &mut ctx.accounts.batch;
+
+        require!(
+            !order.settled && !order.disputed,
+            HarvestError::AlreadySettledOrDisputed
+        );
+        require!(
+            !order.delivery_attested,
+            HarvestError::DeliveryAlreadyAttested
+        );
+
+        let clock = Clock::get()?;
+        require!(
+            clock.unix_timestamp >= order.delivery_deadline,
+            HarvestError::DeadlineNotReached
+        );
+
+        let vault_balance = ctx.accounts.vault.lamports();
+        if vault_balance > 0 {
+            transfer_from_vault(
+                &ctx.accounts.vault.to_account_info(),
+                &ctx.accounts.buyer.to_account_info(),
+                &ctx.accounts.system_program.to_account_info(),
+                order.key(),
+                order.vault_bump,
+                vault_balance,
+            )?;
+        }
+
+        batch.stage = BatchStage::Verified;
+
+        emit!(OrderRefunded {
+            order: order.key(),
+            batch: batch.key(),
+            buyer: order.buyer,
+            amount_lamports: vault_balance,
+            timestamp: clock.unix_timestamp,
+        });
+        Ok(())
+    }
+
+    /// P1: Buyer raises a dispute while delivery is attested and before the acceptance window expires.
+    pub fn raise_dispute(ctx: Context<RaiseDispute>) -> Result<()> {
+        let order = &mut ctx.accounts.order;
+
+        require!(
+            !order.settled && !order.disputed,
+            HarvestError::AlreadySettledOrDisputed
+        );
+        require!(order.delivery_attested, HarvestError::DeliveryNotAttested);
+
+        let attested_at = order
+            .delivery_attested_at
+            .ok_or(HarvestError::DeliveryNotAttested)?;
+        let clock = Clock::get()?;
+        let settle_after = attested_at
+            .checked_add(order.acceptance_window_secs)
+            .ok_or(HarvestError::MathOverflow)?;
+        require!(
+            clock.unix_timestamp < settle_after,
+            HarvestError::AcceptanceWindowElapsed
+        );
+
+        order.disputed = true;
+
+        emit!(OrderDisputed {
+            order: order.key(),
+            buyer: order.buyer,
+            timestamp: clock.unix_timestamp,
+        });
+        Ok(())
+    }
+
+    /// P1: Registry authority resolves a disputed order, paying farmer or refunding buyer.
+    pub fn resolve_dispute(ctx: Context<ResolveDispute>, pay_farmer: bool) -> Result<()> {
+        let order = &mut ctx.accounts.order;
+        let batch = &mut ctx.accounts.batch;
+
+        require!(
+            order.disputed && !order.settled,
+            HarvestError::OrderNotDisputed
+        );
+
+        let recipient_info = if pay_farmer {
+            ctx.accounts.farmer.to_account_info()
+        } else {
+            ctx.accounts.buyer.to_account_info()
+        };
+
+        let vault_balance = ctx.accounts.vault.lamports();
+        if vault_balance > 0 {
+            transfer_from_vault(
+                &ctx.accounts.vault.to_account_info(),
+                &recipient_info,
+                &ctx.accounts.system_program.to_account_info(),
+                order.key(),
+                order.vault_bump,
+                vault_balance,
+            )?;
+        }
+
+        let clock = Clock::get()?;
+        order.settled = true;
+        order.settled_at = Some(clock.unix_timestamp);
+        batch.stage = if pay_farmer {
+            BatchStage::Paid
+        } else {
+            BatchStage::Verified
+        };
+
+        emit!(DisputeResolved {
+            order: order.key(),
+            pay_farmer,
+            amount_lamports: vault_balance,
+            authority: ctx.accounts.authority.key(),
+            timestamp: clock.unix_timestamp,
+        });
+        Ok(())
+    }
 }
 
-fn release_vault_to_farmer<'info>(
+fn transfer_from_vault<'info>(
     vault: &AccountInfo<'info>,
-    farmer: &AccountInfo<'info>,
+    recipient: &AccountInfo<'info>,
     system_program: &AccountInfo<'info>,
     order_key: Pubkey,
     vault_bump: u8,
@@ -411,7 +592,7 @@ fn release_vault_to_farmer<'info>(
             system_program.clone(),
             system_program::Transfer {
                 from: vault.clone(),
-                to: farmer.clone(),
+                to: recipient.clone(),
             },
             signer_seeds,
         ),
@@ -632,6 +813,82 @@ pub struct SettleOrder<'info> {
     pub system_program: Program<'info, System>,
 }
 
+#[derive(Accounts)]
+pub struct RefundBuyer<'info> {
+    #[account(mut)]
+    pub batch: Account<'info, CropBatch>,
+    #[account(
+        mut,
+        close = buyer,
+        seeds = [b"order", batch.key().as_ref()],
+        bump = order.bump,
+        has_one = batch,
+        has_one = buyer
+    )]
+    pub order: Account<'info, EscrowOrder>,
+    /// CHECK: System-owned zero-data vault PDA
+    #[account(
+        mut,
+        seeds = [b"vault", order.key().as_ref()],
+        bump = order.vault_bump
+    )]
+    pub vault: SystemAccount<'info>,
+    #[account(mut)]
+    pub buyer: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct RaiseDispute<'info> {
+    #[account(
+        mut,
+        seeds = [b"order", order.batch.as_ref()],
+        bump = order.bump,
+        has_one = buyer
+    )]
+    pub order: Account<'info, EscrowOrder>,
+    pub buyer: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct ResolveDispute<'info> {
+    #[account(
+        seeds = [b"registry"],
+        bump = registry.bump,
+        has_one = authority
+    )]
+    pub registry: Account<'info, RegistryConfig>,
+    #[account(mut)]
+    pub batch: Account<'info, CropBatch>,
+    #[account(
+        mut,
+        seeds = [b"order", batch.key().as_ref()],
+        bump = order.bump,
+        has_one = batch,
+        has_one = buyer,
+        has_one = farmer
+    )]
+    pub order: Account<'info, EscrowOrder>,
+    /// CHECK: System-owned zero-data vault PDA
+    #[account(
+        mut,
+        seeds = [b"vault", order.key().as_ref()],
+        bump = order.vault_bump
+    )]
+    pub vault: SystemAccount<'info>,
+    /// CHECK: Enforced via order.has_one = farmer and batch.farmer == farmer.key()
+    #[account(
+        mut,
+        constraint = farmer.key() == batch.farmer @ HarvestError::InvalidFarmerPayout
+    )]
+    pub farmer: UncheckedAccount<'info>,
+    /// CHECK: Enforced via order.has_one = buyer
+    #[account(mut)]
+    pub buyer: UncheckedAccount<'info>,
+    pub authority: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
 #[account]
 #[derive(InitSpace)]
 pub struct RegistryConfig {
@@ -657,6 +914,7 @@ pub struct CropBatch {
     pub farmer: Pubkey,
     #[max_len(16)]
     pub crop_type: String,
+    pub price_lamports: u64,
     pub bag_count: u32,
     pub bag_weight_kg: u32,
     pub total_weight_kg: u64,
@@ -745,6 +1003,7 @@ pub struct BatchCreated {
     pub batch: Pubkey,
     pub farmer: Pubkey,
     pub total_weight_kg: u64,
+    pub price_lamports: u64,
     pub timestamp: i64,
 }
 
@@ -782,12 +1041,41 @@ pub struct OrderSettled {
     pub timestamp: i64,
 }
 
+#[event]
+pub struct OrderRefunded {
+    pub order: Pubkey,
+    pub batch: Pubkey,
+    pub buyer: Pubkey,
+    pub amount_lamports: u64,
+    pub timestamp: i64,
+}
+
+#[event]
+pub struct OrderDisputed {
+    pub order: Pubkey,
+    pub buyer: Pubkey,
+    pub timestamp: i64,
+}
+
+#[event]
+pub struct DisputeResolved {
+    pub order: Pubkey,
+    pub pay_farmer: bool,
+    pub amount_lamports: u64,
+    pub authority: Pubkey,
+    pub timestamp: i64,
+}
+
 #[error_code]
 pub enum HarvestError {
+    #[msg("Only the hardcoded ADMIN_PUBKEY can initialize the registry.")]
+    UnauthorizedAdmin,
     #[msg("Verifiers cannot self-register; registry admin approval is required.")]
     VerifierRequiresAdminApproval,
     #[msg("Account is not a verifier.")]
     NotAVerifier,
+    #[msg("Existing Farmer or Buyer profile cannot be converted into a Verifier.")]
+    CannotConvertActorRole,
     #[msg("Unauthorized or inactive farmer.")]
     UnauthorizedFarmer,
     #[msg("Unauthorized or inactive verifier.")]
@@ -806,20 +1094,30 @@ pub enum HarvestError {
     BuyerCannotBeFarmer,
     #[msg("Escrow amount must be at least 0.001 SOL.")]
     EscrowAmountTooSmall,
-    #[msg("Acceptance window must be positive.")]
+    #[msg("Escrow amount is below the farmer's asking price.")]
+    PriceBelowAsking,
+    #[msg("Acceptance window must be between 30 seconds and 30 days.")]
     InvalidAcceptanceWindow,
-    #[msg("Delivery deadline must be in the future.")]
+    #[msg("Delivery deadline must be in the future and within 90 days.")]
     InvalidDeadline,
-    #[msg("Order is already settled or disputed.")]
+    #[msg("Order cannot be attested because it is already settled or disputed.")]
     OrderCannotBeAttested,
+    #[msg("Verifier cannot be the farmer or buyer on the same order.")]
+    VerifierCannotBeParty,
     #[msg("Delivery has already been attested.")]
     DeliveryAlreadyAttested,
     #[msg("Order is already settled or disputed.")]
     AlreadySettledOrDisputed,
-    #[msg("Delivery must be attested before permissionless settlement.")]
+    #[msg("Delivery must be attested before this action.")]
     DeliveryNotAttested,
     #[msg("Acceptance window has not elapsed yet.")]
     AcceptanceWindowActive,
+    #[msg("Acceptance window has already elapsed; dispute is no longer allowed.")]
+    AcceptanceWindowElapsed,
+    #[msg("Delivery deadline has not passed yet for a buyer refund.")]
+    DeadlineNotReached,
+    #[msg("Order is not currently disputed.")]
+    OrderNotDisputed,
     #[msg("Payout wallet must match the farmer on the batch.")]
     InvalidFarmerPayout,
 }

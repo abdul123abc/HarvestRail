@@ -1,4 +1,12 @@
-export const DEFAULT_PROGRAM_ID = 'HrvsR11111111111111111111111111111111111111';
+const ENV_PROGRAM_ID =
+  typeof import.meta !== 'undefined'
+    ? (import.meta as { env?: Record<string, string> }).env?.VITE_PROGRAM_ID
+    : undefined;
+
+export const DEFAULT_PROGRAM_ID =
+  ENV_PROGRAM_ID || '9z6trZSUyzUecKa4NuCBBjhNR89o2dZQsCjQzZc38rbW';
+
+export const ADMIN_PUBKEY = '5KqCHB6oBEnvjzNmwbjqYELxyKQ69ddFVpNiaHhHYFnv';
 export const DEFAULT_DEVNET_RPC = 'https://api.devnet.solana.com';
 export const LAMPORTS_PER_SOL = 1_000_000_000;
 
@@ -20,37 +28,6 @@ export function explorerAddressUrl(address: string, rpcUrl = DEFAULT_DEVNET_RPC)
   return `https://explorer.solana.com/address/${address}?cluster=devnet`;
 }
 
-export interface BrowserWalletProvider {
-  isPhantom?: boolean;
-  isSolflare?: boolean;
-  publicKey?: { toBase58(): string };
-  connect: () => Promise<{ publicKey: { toBase58(): string } }>;
-  disconnect?: () => Promise<void>;
-}
-
-export function detectBrowserWallet(): {
-  available: boolean;
-  name: string | null;
-  provider: BrowserWalletProvider | null;
-} {
-  if (typeof window === 'undefined') {
-    return { available: false, name: null, provider: null };
-  }
-  const win = window as unknown as {
-    phantom?: { solana?: BrowserWalletProvider };
-    solana?: BrowserWalletProvider;
-    solflare?: BrowserWalletProvider;
-  };
-  const phantom = win.phantom?.solana || (win.solana?.isPhantom ? win.solana : null);
-  if (phantom) {
-    return { available: true, name: 'Phantom', provider: phantom };
-  }
-  if (win.solflare) {
-    return { available: true, name: 'Solflare', provider: win.solflare };
-  }
-  return { available: false, name: null, provider: null };
-}
-
 export async function fetchDevnetBalanceSol(
   address: string,
   rpcUrl = DEFAULT_DEVNET_RPC
@@ -66,7 +43,7 @@ export async function fetchDevnetBalanceSol(
     }),
   });
   if (!res.ok) {
-    throw new Error(`Devnet RPC error (${res.status})`);
+    throw new Error(`Devnet connection error (${res.status})`);
   }
   const data = (await res.json()) as {
     result?: { value: number };

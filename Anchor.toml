@@ -6,10 +6,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-harvestrail = "HrvsR11111111111111111111111111111111111111"
+harvestrail = "9z6trZSUyzUecKa4NuCBBjhNR89o2dZQsCjQzZc38rbW"
 
 [programs.devnet]
-harvestrail = "HrvsR11111111111111111111111111111111111111"
+harvestrail = "9z6trZSUyzUecKa4NuCBBjhNR89o2dZQsCjQzZc38rbW"
 
 [registry]
 url = "https://api.apr.dev"

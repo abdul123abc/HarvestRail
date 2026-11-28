@@ -9,6 +9,9 @@ describe("harvestrail", () => {
   anchor.setProvider(provider);
   const program = anchor.workspace.Harvestrail as Program<any>;
 
+  // Note: initialize_registry enforces ADMIN_PUBKEY = 5KqCHB6oBEnvjzNmwbjqYELxyKQ69ddFVpNiaHhHYFnv.
+  // Run these Anchor tests against devnet with your Phantom/CLI admin keypair, or adjust ADMIN_PUBKEY
+  // when running purely localnet tests.
   const admin = (provider.wallet as anchor.Wallet).payer;
   const farmer = Keypair.generate();
   const buyer = Keypair.generate();
@@ -38,6 +41,24 @@ describe("harvestrail", () => {
       airdrop(verifier.publicKey, 1),
       airdrop(attacker.publicKey, 1),
     ]);
+  });
+
+  it("blocks non-admin initialize_registry and verifier self-registration", async () => {
+    try {
+      await program.methods
+        .initializeRegistry()
+        .accounts({
+          registry: registryPda,
+          authority: attacker.publicKey,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([attacker])
+        .rpc();
+      expect.fail("Should have rejected non-admin initialize_registry");
+    } catch (err: any) {
+      expect(err.error.errorCode.code).to.equal("UnauthorizedAdmin");
+    }
+
     await program.methods
       .initializeRegistry()
       .accounts({
@@ -46,9 +67,7 @@ describe("harvestrail", () => {
         systemProgram: SystemProgram.programId,
       })
       .rpc();
-  });
 
-  it("blocks verifier self-registration and allows farmer/buyer registration + admin verifier approval", async () => {
     try {
       await program.methods
         .registerSelf({ verifier: {} })
@@ -84,6 +103,22 @@ describe("harvestrail", () => {
       .signers([buyer])
       .rpc();
 
+    // Negative test: cannot convert existing Farmer into Verifier
+    try {
+      await program.methods
+        .approveVerifier(farmer.publicKey)
+        .accounts({
+          registry: registryPda,
+          verifierProfile: actorPda(farmer.publicKey),
+          authority: admin.publicKey,
+          systemProgram: SystemProgram.programId,
+        })
+        .rpc();
+      expect.fail("Should have blocked converting Farmer into Verifier");
+    } catch (err: any) {
+      expect(err.error.errorCode.code).to.equal("CannotConvertActorRole");
+    }
+
     await program.methods
       .approveVerifier(verifier.publicKey)
       .accounts({
@@ -98,7 +133,7 @@ describe("harvestrail", () => {
     expect(verifierAccount.active).to.equal(true);
   });
 
-  it("completes the full maize journey and protects farmer payout", async () => {
+  it("enforces asking price, window bounds, delivery separation, and full payout", async () => {
     const batchId = new BN(1);
     const [batchPda] = PublicKey.findProgramAddressSync(
       [Buffer.from("batch"), farmer.publicKey.toBuffer(), batchId.toArrayLike(Buffer, "le", 8)],
@@ -116,10 +151,13 @@ describe("harvestrail", () => {
     const photoHash = Array.from(crypto.createHash("sha256").update("maize-photo-bytes").digest());
     const pdfHash = Array.from(crypto.createHash("sha256").update("inspection-pdf-bytes").digest());
     const now = Math.floor(Date.now() / 1000);
+    const askingLamports = new BN(0.5 * LAMPORTS_PER_SOL);
 
     await program.methods
       .createBatch(
         batchId,
+        "Maize",
+        askingLamports,
         20,
         50,
         new BN(now - 86400),
@@ -148,9 +186,46 @@ describe("harvestrail", () => {
       .signers([verifier])
       .rpc();
 
-    const escrowAmount = new BN(0.5 * LAMPORTS_PER_SOL);
+    // Negative test: reject escrow below asking price
+    try {
+      await program.methods
+        .fundEscrow(new BN(0.2 * LAMPORTS_PER_SOL), new BN(now + 86400), new BN(3600))
+        .accounts({
+          buyerProfile: actorPda(buyer.publicKey),
+          batch: batchPda,
+          order: orderPda,
+          vault: vaultPda,
+          buyer: buyer.publicKey,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([buyer])
+        .rpc();
+      expect.fail("Should have rejected PriceBelowAsking");
+    } catch (err: any) {
+      expect(err.error.errorCode.code).to.equal("PriceBelowAsking");
+    }
+
+    // Negative test: reject window < 30s
+    try {
+      await program.methods
+        .fundEscrow(askingLamports, new BN(now + 86400), new BN(10))
+        .accounts({
+          buyerProfile: actorPda(buyer.publicKey),
+          batch: batchPda,
+          order: orderPda,
+          vault: vaultPda,
+          buyer: buyer.publicKey,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([buyer])
+        .rpc();
+      expect.fail("Should have rejected InvalidAcceptanceWindow");
+    } catch (err: any) {
+      expect(err.error.errorCode.code).to.equal("InvalidAcceptanceWindow");
+    }
+
     await program.methods
-      .fundEscrow(escrowAmount, new BN(now + 86400), new BN(3600))
+      .fundEscrow(askingLamports, new BN(now + 86400), new BN(3600))
       .accounts({
         buyerProfile: actorPda(buyer.publicKey),
         batch: batchPda,
@@ -188,6 +263,6 @@ describe("harvestrail", () => {
       .rpc();
     const afterBal = await provider.connection.getBalance(farmer.publicKey);
 
-    expect(afterBal - beforeBal).to.equal(escrowAmount.toNumber());
+    expect(afterBal - beforeBal).to.equal(askingLamports.toNumber());
   });
 });
