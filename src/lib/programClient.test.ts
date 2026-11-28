@@ -219,7 +219,16 @@ test('SOL/lamports helpers and practice state use fictional names cleanly', asyn
   assert.equal(lamportsToSol(50_000_000), 0.05);
 
   const practice = await createPracticeState(1_700_000_000);
-  assert.equal(practice.snapshot.batches.length, 1);
-  assert.equal(practice.snapshot.batches[0].cropType, 'Maize');
+  assert.equal(practice.snapshot.batches.length, 5);
+  assert.equal(practice.nextBatchId, 106);
+  assert.deepEqual(
+    practice.snapshot.batches.map((b) => b.cropType),
+    ['Maize', 'Rice', 'Cassava', 'Tomato', 'Other']
+  );
+  assert.deepEqual(
+    practice.snapshot.batches.map((b) => b.stage),
+    ['Verified', 'Created', 'EscrowFunded', 'DeliveryAttested', 'Paid']
+  );
   assert.equal(practice.snapshot.batches[0].totalWeightKg, 2000);
+  assert.equal(Object.keys(practice.snapshot.orders).length, 3);
 });
