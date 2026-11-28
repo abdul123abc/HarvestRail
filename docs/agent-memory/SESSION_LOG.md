@@ -54,6 +54,13 @@ Verified by: 20/20 parser tests and 6/6 Anchor tests passed; `npm run lint` and 
 Decisions: Mark source URLs, API credentials, redeployment and demo video as human TODO items rather than inventing values.
 Next: Run final verification and commit the submission checkpoint locally.
 
+### 2026-11-28T18:48:00Z | Phase 0-6 | Final hardening
+Did: Fixed the esbuild peer range, confirmed normal npm install succeeds, tightened market-price origin/cached/source-count behavior, expanded TODO source placeholders, removed stale README install guidance and refreshed known issues.
+Files changed: `package.json`, `package-lock.json`, `api/market-price.ts`, `src/config/sources.ts`, `README.md`, `docs/agent-memory/PROJECT_CONTEXT.md`, `docs/agent-memory/DECISIONS.md`, `docs/agent-memory/KNOWN_ISSUES.md`, `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.
+Verified by: Normal `npm install --no-audit --no-fund` succeeded; lint/build and 26/26 unit tests passed; direct API probes returned ElevenLabs missing-key 503 responses and a clearly labelled market fixture 200 response.
+Decisions: Normal npm install is now the supported path. Live credentials, market source URLs, deployment and demo video remain human TODO items.
+Next: Run the final diff check and commit locally.
+
 ### 2026-11-28T18:21:00Z | Phase 0 | Task 0.1
 Did: Verified the required instruction, prompt and memory files exist in the repository.
 Files changed: `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.

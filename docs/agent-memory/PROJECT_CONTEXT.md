@@ -67,7 +67,7 @@ Never store values in repository files or memory logs.
 
 ## Commands
 - Install: `npm install`
-- Install fallback audited in Phase 0: `npm install --legacy-peer-deps --no-audit --no-fund`
+- Normal install: `npm install --no-audit --no-fund`
 - Dev: `npm run dev`
 - Build: `npm run build`
 - Lint/typecheck: `npm run lint`

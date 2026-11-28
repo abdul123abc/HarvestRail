@@ -23,3 +23,9 @@
 - Decision: ElevenLabs speech features are implemented for English-first use, and no Hausa, Yoruba or Nigerian Pidgin support is claimed.
 - Reason: Local-language support was not tested.
 - Alternatives rejected: Claiming language support based only on provider model availability.
+
+## D5 - Align esbuild with Vite 8
+- Date: 2026-11-28
+- Decision: Update the esbuild dev dependency to `^0.28.0` so normal npm resolution satisfies Vite 8 peer requirements.
+- Reason: Phase 0 normal install failed with esbuild 0.25.12.
+- Alternatives rejected: Keeping legacy-peer-deps as the permanent install path.

@@ -87,6 +87,16 @@ function fixtureResponse(crop: string): MarketResponse {
 
 export default async function handler(request: Request): Promise<Response> {
   if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+  const origin = request.headers.get('origin');
+  if (origin) {
+    try {
+      if (new URL(origin).origin !== new URL(request.url).origin) {
+        return json({ error: 'Same-origin requests only' }, 403);
+      }
+    } catch {
+      return json({ error: 'Invalid origin' }, 403);
+    }
+  }
   if (!checkLimit(request)) return json({ error: 'Too many requests' }, 429);
 
   const url = new URL(request.url);
@@ -170,6 +180,9 @@ export default async function handler(request: Request): Promise<Response> {
   }
 
   if (normalized.length === 0) {
+    if (cached) {
+      return json({ ...cached.value, mode: 'cached' });
+    }
     const fallback = fixtureResponse(crop);
     cache.set(crop, { value: fallback, expiresAt: now + 10 * 60_000 });
     return json(fallback);
@@ -180,7 +193,7 @@ export default async function handler(request: Request): Promise<Response> {
     return json({
       crop,
       referencePricePerKgNgn: null,
-      sourceCount: normalized.length,
+      sourceCount: sourceUsage.filter((source) => source.itemsUsed > 0).length,
       discarded: 0,
       sources: sourceUsage,
       fetchedAt: new Date().toISOString(),
@@ -191,7 +204,7 @@ export default async function handler(request: Request): Promise<Response> {
   const live: MarketResponse = {
     crop,
     referencePricePerKgNgn: mad.result,
-    sourceCount: normalized.length,
+    sourceCount: sourceUsage.filter((source) => source.itemsUsed > 0).length,
     discarded: mad.discarded,
     sources: sourceUsage,
     fetchedAt: new Date().toISOString(),

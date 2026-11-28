@@ -5,18 +5,33 @@ export type PriceSource = {
 
 export const MARKET_PRICE_SOURCES: Record<string, PriceSource[]> = {
   Maize: [
-    { url: 'TODO - choose a public maize market page allowed by robots.txt', status: 'TODO' },
+    // TODO: replace only with public pages whose terms and robots.txt allow scraping.
+    { url: 'TODO - maize public market page 1', status: 'TODO' },
+    { url: 'TODO - maize public market page 2', status: 'TODO' },
+    { url: 'TODO - maize public market page 3', status: 'TODO' },
   ],
   Rice: [
-    { url: 'TODO - choose a public rice market page allowed by robots.txt', status: 'TODO' },
+    // TODO: replace only with public pages whose terms and robots.txt allow scraping.
+    { url: 'TODO - rice public market page 1', status: 'TODO' },
+    { url: 'TODO - rice public market page 2', status: 'TODO' },
+    { url: 'TODO - rice public market page 3', status: 'TODO' },
   ],
   Cassava: [
-    { url: 'TODO - choose a public cassava market page allowed by robots.txt', status: 'TODO' },
+    // TODO: replace only with public pages whose terms and robots.txt allow scraping.
+    { url: 'TODO - cassava public market page 1', status: 'TODO' },
+    { url: 'TODO - cassava public market page 2', status: 'TODO' },
+    { url: 'TODO - cassava public market page 3', status: 'TODO' },
   ],
   Tomato: [
-    { url: 'TODO - choose a public tomato market page allowed by robots.txt', status: 'TODO' },
+    // TODO: replace only with public pages whose terms and robots.txt allow scraping.
+    { url: 'TODO - tomato public market page 1', status: 'TODO' },
+    { url: 'TODO - tomato public market page 2', status: 'TODO' },
+    { url: 'TODO - tomato public market page 3', status: 'TODO' },
   ],
   Other: [
-    { url: 'TODO - choose a public crop market page allowed by robots.txt', status: 'TODO' },
+    // TODO: replace only with public pages whose terms and robots.txt allow scraping.
+    { url: 'TODO - other public crop market page 1', status: 'TODO' },
+    { url: 'TODO - other public crop market page 2', status: 'TODO' },
+    { url: 'TODO - other public crop market page 3', status: 'TODO' },
   ],
 };

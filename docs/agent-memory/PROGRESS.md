@@ -2,11 +2,11 @@
 
 ## RESUME HERE
 - **Current phase:** Phase 7 complete checkpoint
-- **Last completed task:** 6.3 - Submission docs and secret ignore coverage completed
-- **Exact next action:** Run final verification, refresh the checkpoint, and commit locally.
+- **Last completed task:** Dependency and API fallback hardening completed
+- **Exact next action:** Run final verification and commit the hardening checkpoint locally.
 - **Files currently being edited:** Memory files only
 - **How to verify the last change:** Run lint, build, parser tests and Anchor unit tests; confirm no unsupported trust claims remain.
-- **Blockers:** Human actions remain for credentials, source URLs, redeploy decision, video and submission.
+- **Blockers:** Human actions remain for credentials, approved live source URLs, redeploy decision, video and submission.
 
 ## Roadmap
 

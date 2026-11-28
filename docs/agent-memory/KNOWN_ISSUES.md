@@ -1,10 +1,10 @@
 # HarvestRail Known Issues
 
 ## K1 - Phase 0 repository facts are unverified
-- Status: Open
-- Evidence: The master prompt lists suspected weaknesses, but repository files have not yet been fully audited.
-- What to verify: Transaction mode, `declare_id!`, IDL copies, deployed program ID, build status and README claims.
-- Next: Execute task 0.2.
+- Status: Verified or documented
+- Evidence: Repository audit confirmed executable devnet program ID, matching Anchor configuration and frontend IDL.
+- What remains: Full live wallet transaction walkthrough and redeployment decision remain human verification.
+- Next: Use HUMAN_TODO.md for live deployment verification.
 
 ## K2 - Deployment and API configuration are unavailable to the agent
 - Status: Open
@@ -12,10 +12,10 @@
 - What to try next: Continue repository-only implementation and document exact human steps.
 
 ## K3 - Normal npm install has an existing peer-dependency conflict
-- Status: Verified
-- Evidence: `npm install --no-audit --no-fund` resolved Vite 8.4.0 against esbuild 0.25.12 and rejected the peer range.
-- What succeeded: `npm install --legacy-peer-deps --no-audit --no-fund`, followed by a passing lint and build.
-- What to try next: Prefer fixing the manifest peer alignment in a later dependency task, but do not change dependencies without a one-line DECISIONS entry.
+- Status: Fixed
+- Evidence: esbuild was raised from `^0.25.0` to `^0.28.0` to satisfy Vite 8 peers.
+- What to verify: Run normal `npm install --no-audit --no-fund` and the build.
+- What to try next: Re-run normal install and remove lockfile workaround if it succeeds.
 
 ## K4 - Anchor CLI is unavailable
 - Status: Verified
@@ -23,6 +23,7 @@
 - What to try next: Document exact Anchor installation/deployment steps in HUMAN_TODO.md and continue implementation that can run without it.
 
 ## K5 - Vercel API routing and sponsor integrations are absent
-- Status: Verified
-- Evidence: Repository audit found no `api/` directory and no `vercel.json`; no ElevenLabs or Firecrawl route references exist.
-- What to try next: Implement Phase 3 and Phase 4 routes and routing config in later tasks.
+- Status: Resolved in implementation
+- Evidence: `api/` routes and `vercel.json` now exist.
+- What remains: Vercel deployment and live API keys are unverified.
+- Next: Test missing-key fallbacks locally and deploy after human credentials are configured.
