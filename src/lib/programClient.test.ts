@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import BN from 'bn.js';
-import { Keypair, PublicKey, SystemProgram } from '@solana/web3.js';
+import { Keypair, PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
 import { sha256Hex } from './crypto';
 import { createPracticeState } from './practiceMode';
 import {
@@ -17,6 +17,7 @@ import {
   hexTo32Bytes,
   lamportsToSol,
   mapAnchorErrorToFriendlyMessage,
+  sendAndConfirmTransactionFast,
   solToLamports,
   u64ToLeBytes,
 } from './programClient';
@@ -231,4 +232,78 @@ test('SOL/lamports helpers and practice state use fictional names cleanly', asyn
   );
   assert.equal(practice.snapshot.batches[0].totalWeightKg, 2000);
   assert.equal(Object.keys(practice.snapshot.orders).length, 3);
+});
+
+test('sendAndConfirmTransactionFast confirms via HTTP polling and supports abort cancellation', async () => {
+  const signer = Keypair.generate();
+  const phases: Array<{ phase: string; sig?: string }> = [];
+  let statusCalls = 0;
+
+  const mockConnection = {
+    getLatestBlockhash: async () => ({
+      blockhash: '11111111111111111111111111111111',
+      lastValidBlockHeight: 500,
+    }),
+    sendRawTransaction: async () => '5mockSig111111111111111111111111111111111111111',
+    getSignatureStatuses: async () => {
+      statusCalls += 1;
+      return {
+        context: { slot: 10 },
+        value: [
+          statusCalls >= 2
+            ? { slot: 11, confirmations: 1, err: null, confirmationStatus: 'confirmed' }
+            : null,
+        ],
+      };
+    },
+    getBlockHeight: async () => 450,
+  };
+
+  const mockWallet = {
+    publicKey: signer.publicKey,
+    signTransaction: async <T extends Transaction>(tx: T) => {
+      tx.serialize = (() => Buffer.from([1, 2, 3])) as never;
+      return tx;
+    },
+  };
+
+  const tx = new Transaction();
+  const res = await sendAndConfirmTransactionFast(
+    mockConnection as never,
+    mockWallet as never,
+    tx,
+    'https://api.devnet.solana.com',
+    {
+      pollIntervalMs: 5,
+      timeoutMs: 2000,
+      onPhase: (phase, sig) => phases.push({ phase, sig }),
+    }
+  );
+
+  assert.equal(res.signature, '5mockSig111111111111111111111111111111111111111');
+  assert.equal(statusCalls, 2);
+  assert.deepEqual(phases, [
+    { phase: 'signing', sig: undefined },
+    { phase: 'confirming', sig: undefined },
+    { phase: 'confirming', sig: '5mockSig111111111111111111111111111111111111111' },
+  ]);
+
+  // Verify AbortSignal unblocks a hung wallet popup immediately
+  const controller = new AbortController();
+  const hungWallet = {
+    publicKey: signer.publicKey,
+    signTransaction: async () => new Promise<Transaction>(() => {}),
+  };
+  setTimeout(() => controller.abort(), 15);
+  await assert.rejects(
+    () =>
+      sendAndConfirmTransactionFast(
+        mockConnection as never,
+        hungWallet as never,
+        new Transaction(),
+        'https://api.devnet.solana.com',
+        { signal: controller.signal }
+      ),
+    /Stopped waiting for wallet approval/
+  );
 });

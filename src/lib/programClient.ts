@@ -7,6 +7,7 @@ import {
   LAMPORTS_PER_SOL,
   PublicKey,
   SystemProgram,
+  Transaction,
 } from '@solana/web3.js';
 import idlRaw from '../idl/harvestrail.json';
 import { bytesToHex } from './crypto';
@@ -521,22 +522,210 @@ function wrapTxResult(signature: string, rpcUrl: string): TxResult {
   };
 }
 
+export type TxProgressPhase = 'signing' | 'confirming';
+
+export interface TxExecutionOptions {
+  onPhase?: (phase: TxProgressPhase, signature?: string) => void;
+  signal?: AbortSignal;
+  pollIntervalMs?: number;
+  timeoutMs?: number;
+}
+
+function throwIfAborted(signal: AbortSignal | undefined, message: string): void {
+  if (signal?.aborted) {
+    throw new Error(message);
+  }
+}
+
+function raceWithAbort<T>(
+  promise: Promise<T>,
+  signal: AbortSignal | undefined,
+  abortMessage: string
+): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    return Promise.reject(new Error(abortMessage));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new Error(abortMessage));
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (val) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(val);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+
+function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(new Error('Stopped waiting for Devnet confirmation.'));
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error('Stopped waiting for Devnet confirmation.'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+async function extractErrorLogs(err: unknown, connection: Connection): Promise<string[] | undefined> {
+  const errObj = err as { logs?: string[]; getLogs?: (c: Connection) => Promise<string[]> } | null;
+  if (Array.isArray(errObj?.logs)) return errObj.logs;
+  if (typeof errObj?.getLogs === 'function') {
+    try {
+      return await errObj.getLogs(connection);
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+export async function sendAndConfirmTransactionFast(
+  connection: Connection,
+  wallet: Pick<AnchorCompatibleWallet, 'publicKey' | 'signTransaction'>,
+  tx: Transaction,
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
+): Promise<TxResult> {
+  const signal = options?.signal;
+  const pollIntervalMs = options?.pollIntervalMs ?? 1000;
+  const timeoutMs = options?.timeoutMs ?? 45_000;
+
+  throwIfAborted(
+    signal,
+    'Stopped waiting for wallet approval. Check your wallet extension and try again.'
+  );
+
+  options?.onPhase?.('signing');
+
+  const { blockhash, lastValidBlockHeight } = await raceWithAbort(
+    connection.getLatestBlockhash('confirmed'),
+    signal,
+    'Stopped waiting while preparing the transaction. Please try again.'
+  );
+  tx.recentBlockhash = blockhash;
+  tx.lastValidBlockHeight = lastValidBlockHeight;
+  tx.feePayer = wallet.publicKey;
+
+  const signed = await raceWithAbort(
+    wallet.signTransaction(tx),
+    signal,
+    'Stopped waiting for wallet approval. Check your wallet extension and try again.'
+  );
+
+  options?.onPhase?.('confirming');
+
+  let signature: string;
+  try {
+    signature = await raceWithAbort(
+      connection.sendRawTransaction(signed.serialize(), {
+        preflightCommitment: 'confirmed',
+        maxRetries: 3,
+      }),
+      signal,
+      'Stopped waiting while sending the transaction.'
+    );
+  } catch (err) {
+    const logs = await extractErrorLogs(err, connection);
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(mapAnchorErrorToFriendlyMessage({ message: msg, logs }));
+  }
+
+  options?.onPhase?.('confirming', signature);
+
+  const startedAt = Date.now();
+  let pollCount = 0;
+
+  while (Date.now() - startedAt < timeoutMs) {
+    throwIfAborted(
+      signal,
+      `Stopped waiting for Devnet confirmation. Transaction ${signature.slice(0, 8)}... may still settle — check Solana Devnet Explorer.`
+    );
+
+    const elapsed = Date.now() - startedAt;
+    const statusRes = await connection.getSignatureStatuses([signature], {
+      searchTransactionHistory: elapsed > 5000,
+    });
+    const status = statusRes.value[0];
+
+    if (status) {
+      if (status.err) {
+        let logs: string[] | undefined;
+        try {
+          const txDetails = await connection.getTransaction(signature, {
+            commitment: 'confirmed',
+            maxSupportedTransactionVersion: 0,
+          });
+          logs = txDetails?.meta?.logMessages ?? undefined;
+        } catch {
+          // Ignore log fetch failure
+        }
+        throw new Error(
+          mapAnchorErrorToFriendlyMessage({
+            message: typeof status.err === 'string' ? status.err : JSON.stringify(status.err),
+            logs,
+          })
+        );
+      }
+
+      if (status.confirmationStatus === 'confirmed' || status.confirmationStatus === 'finalized') {
+        return wrapTxResult(signature, rpcUrl);
+      }
+    }
+
+    pollCount += 1;
+    if (pollCount % 8 === 0) {
+      try {
+        const currentHeight = await connection.getBlockHeight('confirmed');
+        if (currentHeight > lastValidBlockHeight) {
+          throw new Error(
+            'Transaction expired before Solana Devnet confirmation. Please try again.'
+          );
+        }
+      } catch (heightErr) {
+        if (heightErr instanceof Error && heightErr.message.includes('expired')) {
+          throw heightErr;
+        }
+      }
+    }
+
+    await sleepAbortable(pollIntervalMs, signal);
+  }
+
+  throw new Error(
+    `Solana Devnet confirmation timed out after ${Math.round(timeoutMs / 1000)}s. Check transaction ${signature.slice(0, 8)}... on Devnet Explorer.`
+  );
+}
+
 export async function initializeRegistry(
   wallet: AnchorCompatibleWallet,
-  rpcUrl = DEFAULT_DEVNET_RPC
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
 ): Promise<TxResult> {
-  const { program } = createSignedProgram(wallet, rpcUrl);
+  const { program, connection } = createSignedProgram(wallet, rpcUrl);
   const registry = deriveRegistryPda();
   try {
-    const sig = await program.methods
+    const tx = await program.methods
       .initializeRegistry()
       .accounts({
         registry,
         authority: wallet.publicKey,
         systemProgram: SystemProgram.programId,
       })
-      .rpc();
-    return wrapTxResult(sig, rpcUrl);
+      .transaction();
+    return await sendAndConfirmTransactionFast(connection, wallet, tx, rpcUrl, options);
   } catch (err) {
     throw new Error(mapAnchorErrorToFriendlyMessage(err));
   }
@@ -545,21 +734,22 @@ export async function initializeRegistry(
 export async function registerSelf(
   wallet: AnchorCompatibleWallet,
   role: 'Farmer' | 'Buyer',
-  rpcUrl = DEFAULT_DEVNET_RPC
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
 ): Promise<TxResult> {
-  const { program } = createSignedProgram(wallet, rpcUrl);
+  const { program, connection } = createSignedProgram(wallet, rpcUrl);
   const profile = deriveActorPda(wallet.publicKey);
   const anchorRole = role === 'Farmer' ? { farmer: {} } : { buyer: {} };
   try {
-    const sig = await program.methods
+    const tx = await program.methods
       .registerSelf(anchorRole)
       .accounts({
         profile,
         signer: wallet.publicKey,
         systemProgram: SystemProgram.programId,
       })
-      .rpc();
-    return wrapTxResult(sig, rpcUrl);
+      .transaction();
+    return await sendAndConfirmTransactionFast(connection, wallet, tx, rpcUrl, options);
   } catch (err) {
     throw new Error(mapAnchorErrorToFriendlyMessage(err));
   }
@@ -568,14 +758,15 @@ export async function registerSelf(
 export async function approveVerifier(
   wallet: AnchorCompatibleWallet,
   verifierWallet: PublicKey | string,
-  rpcUrl = DEFAULT_DEVNET_RPC
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
 ): Promise<TxResult> {
-  const { program } = createSignedProgram(wallet, rpcUrl);
+  const { program, connection } = createSignedProgram(wallet, rpcUrl);
   const verifierPk = typeof verifierWallet === 'string' ? new PublicKey(verifierWallet.trim()) : verifierWallet;
   const registry = deriveRegistryPda();
   const verifierProfile = deriveActorPda(verifierPk);
   try {
-    const sig = await program.methods
+    const tx = await program.methods
       .approveVerifier(verifierPk)
       .accounts({
         registry,
@@ -583,8 +774,8 @@ export async function approveVerifier(
         authority: wallet.publicKey,
         systemProgram: SystemProgram.programId,
       })
-      .rpc();
-    return wrapTxResult(sig, rpcUrl);
+      .transaction();
+    return await sendAndConfirmTransactionFast(connection, wallet, tx, rpcUrl, options);
   } catch (err) {
     throw new Error(mapAnchorErrorToFriendlyMessage(err));
   }
@@ -593,22 +784,23 @@ export async function approveVerifier(
 export async function revokeVerifier(
   wallet: AnchorCompatibleWallet,
   verifierWallet: PublicKey | string,
-  rpcUrl = DEFAULT_DEVNET_RPC
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
 ): Promise<TxResult> {
-  const { program } = createSignedProgram(wallet, rpcUrl);
+  const { program, connection } = createSignedProgram(wallet, rpcUrl);
   const verifierPk = typeof verifierWallet === 'string' ? new PublicKey(verifierWallet.trim()) : verifierWallet;
   const registry = deriveRegistryPda();
   const verifierProfile = deriveActorPda(verifierPk);
   try {
-    const sig = await program.methods
+    const tx = await program.methods
       .revokeVerifier()
       .accounts({
         registry,
         verifierProfile,
         authority: wallet.publicKey,
       })
-      .rpc();
-    return wrapTxResult(sig, rpcUrl);
+      .transaction();
+    return await sendAndConfirmTransactionFast(connection, wallet, tx, rpcUrl, options);
   } catch (err) {
     throw new Error(mapAnchorErrorToFriendlyMessage(err));
   }
@@ -631,9 +823,10 @@ export interface CreateBatchParams {
 export async function createBatch(
   wallet: AnchorCompatibleWallet,
   params: CreateBatchParams,
-  rpcUrl = DEFAULT_DEVNET_RPC
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
 ): Promise<TxResult & { batchPda: string }> {
-  const { program } = createSignedProgram(wallet, rpcUrl);
+  const { program, connection } = createSignedProgram(wallet, rpcUrl);
   const farmerProfile = deriveActorPda(wallet.publicKey);
   const batchPda = deriveBatchPda(wallet.publicKey, params.batchId);
   const priceLamports = solToLamports(params.priceSol);
@@ -641,7 +834,7 @@ export async function createBatch(
   const anchorEvidenceType = params.evidenceType === 'Pdf' ? { pdf: {} } : { photo: {} };
 
   try {
-    const sig = await program.methods
+    const tx = await program.methods
       .createBatch(
         new BN(params.batchId),
         params.cropType.trim(),
@@ -661,8 +854,9 @@ export async function createBatch(
         farmer: wallet.publicKey,
         systemProgram: SystemProgram.programId,
       })
-      .rpc();
-    return { ...wrapTxResult(sig, rpcUrl), batchPda: batchPda.toBase58() };
+      .transaction();
+    const res = await sendAndConfirmTransactionFast(connection, wallet, tx, rpcUrl, options);
+    return { ...res, batchPda: batchPda.toBase58() };
   } catch (err) {
     throw new Error(mapAnchorErrorToFriendlyMessage(err));
   }
@@ -679,16 +873,17 @@ export async function attestBatch(
   wallet: AnchorCompatibleWallet,
   batchAddress: PublicKey | string,
   params: AttestBatchParams,
-  rpcUrl = DEFAULT_DEVNET_RPC
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
 ): Promise<TxResult> {
-  const { program } = createSignedProgram(wallet, rpcUrl);
+  const { program, connection } = createSignedProgram(wallet, rpcUrl);
   const verifierProfile = deriveActorPda(wallet.publicKey);
   const batchPk = typeof batchAddress === 'string' ? new PublicKey(batchAddress) : batchAddress;
   const evidenceHash = hexTo32Bytes(params.evidenceHex);
   const anchorEvidenceType = params.evidenceType === 'Pdf' ? { pdf: {} } : { photo: {} };
 
   try {
-    const sig = await program.methods
+    const tx = await program.methods
       .attestBatch(
         params.attestedGrade.trim(),
         params.attestedMoistureNote.trim(),
@@ -700,8 +895,8 @@ export async function attestBatch(
         batch: batchPk,
         verifier: wallet.publicKey,
       })
-      .rpc();
-    return wrapTxResult(sig, rpcUrl);
+      .transaction();
+    return await sendAndConfirmTransactionFast(connection, wallet, tx, rpcUrl, options);
   } catch (err) {
     throw new Error(mapAnchorErrorToFriendlyMessage(err));
   }
@@ -717,9 +912,10 @@ export async function fundEscrow(
   wallet: AnchorCompatibleWallet,
   batchAddress: PublicKey | string,
   params: FundEscrowParams,
-  rpcUrl = DEFAULT_DEVNET_RPC
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
 ): Promise<TxResult> {
-  const { program } = createSignedProgram(wallet, rpcUrl);
+  const { program, connection } = createSignedProgram(wallet, rpcUrl);
   const buyerProfile = deriveActorPda(wallet.publicKey);
   const batchPk = typeof batchAddress === 'string' ? new PublicKey(batchAddress) : batchAddress;
   const orderPk = deriveOrderPda(batchPk);
@@ -727,7 +923,7 @@ export async function fundEscrow(
   const amountLamports = solToLamports(params.amountSol);
 
   try {
-    const sig = await program.methods
+    const tx = await program.methods
       .fundEscrow(
         new BN(amountLamports),
         new BN(params.deliveryDeadlineSec),
@@ -741,8 +937,8 @@ export async function fundEscrow(
         buyer: wallet.publicKey,
         systemProgram: SystemProgram.programId,
       })
-      .rpc();
-    return wrapTxResult(sig, rpcUrl);
+      .transaction();
+    return await sendAndConfirmTransactionFast(connection, wallet, tx, rpcUrl, options);
   } catch (err) {
     throw new Error(mapAnchorErrorToFriendlyMessage(err));
   }
@@ -751,15 +947,16 @@ export async function fundEscrow(
 export async function attestDelivery(
   wallet: AnchorCompatibleWallet,
   batchAddress: PublicKey | string,
-  rpcUrl = DEFAULT_DEVNET_RPC
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
 ): Promise<TxResult> {
-  const { program } = createSignedProgram(wallet, rpcUrl);
+  const { program, connection } = createSignedProgram(wallet, rpcUrl);
   const verifierProfile = deriveActorPda(wallet.publicKey);
   const batchPk = typeof batchAddress === 'string' ? new PublicKey(batchAddress) : batchAddress;
   const orderPk = deriveOrderPda(batchPk);
 
   try {
-    const sig = await program.methods
+    const tx = await program.methods
       .attestDelivery()
       .accounts({
         verifierProfile,
@@ -767,8 +964,8 @@ export async function attestDelivery(
         order: orderPk,
         verifier: wallet.publicKey,
       })
-      .rpc();
-    return wrapTxResult(sig, rpcUrl);
+      .transaction();
+    return await sendAndConfirmTransactionFast(connection, wallet, tx, rpcUrl, options);
   } catch (err) {
     throw new Error(mapAnchorErrorToFriendlyMessage(err));
   }
@@ -778,16 +975,17 @@ export async function acceptDelivery(
   wallet: AnchorCompatibleWallet,
   batchAddress: PublicKey | string,
   farmerWallet: PublicKey | string,
-  rpcUrl = DEFAULT_DEVNET_RPC
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
 ): Promise<TxResult> {
-  const { program } = createSignedProgram(wallet, rpcUrl);
+  const { program, connection } = createSignedProgram(wallet, rpcUrl);
   const batchPk = typeof batchAddress === 'string' ? new PublicKey(batchAddress) : batchAddress;
   const farmerPk = typeof farmerWallet === 'string' ? new PublicKey(farmerWallet) : farmerWallet;
   const orderPk = deriveOrderPda(batchPk);
   const vaultPk = deriveVaultPda(orderPk);
 
   try {
-    const sig = await program.methods
+    const tx = await program.methods
       .acceptDelivery()
       .accounts({
         batch: batchPk,
@@ -797,8 +995,8 @@ export async function acceptDelivery(
         buyer: wallet.publicKey,
         systemProgram: SystemProgram.programId,
       })
-      .rpc();
-    return wrapTxResult(sig, rpcUrl);
+      .transaction();
+    return await sendAndConfirmTransactionFast(connection, wallet, tx, rpcUrl, options);
   } catch (err) {
     throw new Error(mapAnchorErrorToFriendlyMessage(err));
   }
@@ -808,16 +1006,17 @@ export async function settleOrder(
   wallet: AnchorCompatibleWallet,
   batchAddress: PublicKey | string,
   farmerWallet: PublicKey | string,
-  rpcUrl = DEFAULT_DEVNET_RPC
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
 ): Promise<TxResult> {
-  const { program } = createSignedProgram(wallet, rpcUrl);
+  const { program, connection } = createSignedProgram(wallet, rpcUrl);
   const batchPk = typeof batchAddress === 'string' ? new PublicKey(batchAddress) : batchAddress;
   const farmerPk = typeof farmerWallet === 'string' ? new PublicKey(farmerWallet) : farmerWallet;
   const orderPk = deriveOrderPda(batchPk);
   const vaultPk = deriveVaultPda(orderPk);
 
   try {
-    const sig = await program.methods
+    const tx = await program.methods
       .settleOrder()
       .accounts({
         batch: batchPk,
@@ -827,8 +1026,8 @@ export async function settleOrder(
         caller: wallet.publicKey,
         systemProgram: SystemProgram.programId,
       })
-      .rpc();
-    return wrapTxResult(sig, rpcUrl);
+      .transaction();
+    return await sendAndConfirmTransactionFast(connection, wallet, tx, rpcUrl, options);
   } catch (err) {
     throw new Error(mapAnchorErrorToFriendlyMessage(err));
   }
@@ -837,15 +1036,16 @@ export async function settleOrder(
 export async function refundBuyer(
   wallet: AnchorCompatibleWallet,
   batchAddress: PublicKey | string,
-  rpcUrl = DEFAULT_DEVNET_RPC
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
 ): Promise<TxResult> {
-  const { program } = createSignedProgram(wallet, rpcUrl);
+  const { program, connection } = createSignedProgram(wallet, rpcUrl);
   const batchPk = typeof batchAddress === 'string' ? new PublicKey(batchAddress) : batchAddress;
   const orderPk = deriveOrderPda(batchPk);
   const vaultPk = deriveVaultPda(orderPk);
 
   try {
-    const sig = await program.methods
+    const tx = await program.methods
       .refundBuyer()
       .accounts({
         batch: batchPk,
@@ -854,8 +1054,8 @@ export async function refundBuyer(
         buyer: wallet.publicKey,
         systemProgram: SystemProgram.programId,
       })
-      .rpc();
-    return wrapTxResult(sig, rpcUrl);
+      .transaction();
+    return await sendAndConfirmTransactionFast(connection, wallet, tx, rpcUrl, options);
   } catch (err) {
     throw new Error(mapAnchorErrorToFriendlyMessage(err));
   }
@@ -864,21 +1064,22 @@ export async function refundBuyer(
 export async function raiseDispute(
   wallet: AnchorCompatibleWallet,
   batchAddress: PublicKey | string,
-  rpcUrl = DEFAULT_DEVNET_RPC
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
 ): Promise<TxResult> {
-  const { program } = createSignedProgram(wallet, rpcUrl);
+  const { program, connection } = createSignedProgram(wallet, rpcUrl);
   const batchPk = typeof batchAddress === 'string' ? new PublicKey(batchAddress) : batchAddress;
   const orderPk = deriveOrderPda(batchPk);
 
   try {
-    const sig = await program.methods
+    const tx = await program.methods
       .raiseDispute()
       .accounts({
         order: orderPk,
         buyer: wallet.publicKey,
       })
-      .rpc();
-    return wrapTxResult(sig, rpcUrl);
+      .transaction();
+    return await sendAndConfirmTransactionFast(connection, wallet, tx, rpcUrl, options);
   } catch (err) {
     throw new Error(mapAnchorErrorToFriendlyMessage(err));
   }
@@ -890,9 +1091,10 @@ export async function resolveDispute(
   farmerWallet: PublicKey | string,
   buyerWallet: PublicKey | string,
   payFarmer: boolean,
-  rpcUrl = DEFAULT_DEVNET_RPC
+  rpcUrl = DEFAULT_DEVNET_RPC,
+  options?: TxExecutionOptions
 ): Promise<TxResult> {
-  const { program } = createSignedProgram(wallet, rpcUrl);
+  const { program, connection } = createSignedProgram(wallet, rpcUrl);
   const registry = deriveRegistryPda();
   const batchPk = typeof batchAddress === 'string' ? new PublicKey(batchAddress) : batchAddress;
   const farmerPk = typeof farmerWallet === 'string' ? new PublicKey(farmerWallet) : farmerWallet;
@@ -901,7 +1103,7 @@ export async function resolveDispute(
   const vaultPk = deriveVaultPda(orderPk);
 
   try {
-    const sig = await program.methods
+    const tx = await program.methods
       .resolveDispute(payFarmer)
       .accounts({
         registry,
@@ -913,8 +1115,8 @@ export async function resolveDispute(
         authority: wallet.publicKey,
         systemProgram: SystemProgram.programId,
       })
-      .rpc();
-    return wrapTxResult(sig, rpcUrl);
+      .transaction();
+    return await sendAndConfirmTransactionFast(connection, wallet, tx, rpcUrl, options);
   } catch (err) {
     throw new Error(mapAnchorErrorToFriendlyMessage(err));
   }
