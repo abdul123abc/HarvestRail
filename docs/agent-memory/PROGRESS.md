@@ -2,10 +2,10 @@
 
 ## RESUME HERE
 - **Current phase:** Phase 7 complete checkpoint
-- **Last completed task:** Dependency and API fallback hardening completed
-- **Exact next action:** Run final verification and commit the hardening checkpoint locally.
+- **Last completed task:** API fallback tests and final test script completed
+- **Exact next action:** Commit the checkpoint, then resume only for human-dependent deployment/live validation.
 - **Files currently being edited:** Memory files only
-- **How to verify the last change:** Run lint, build, parser tests and Anchor unit tests; confirm no unsupported trust claims remain.
+- **How to verify the last change:** `npm test` passed 30/30; `npm run lint` and `npm run build` passed.
 - **Blockers:** Human actions remain for credentials, approved live source URLs, redeploy decision, video and submission.
 
 ## Roadmap

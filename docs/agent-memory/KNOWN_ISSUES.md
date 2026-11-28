@@ -7,7 +7,7 @@
 - Next: Use HUMAN_TODO.md for live deployment verification.
 
 ## K2 - Deployment and API configuration are unavailable to the agent
-- Status: Open
+- Status: Awaiting human
 - Evidence: No verified runtime credentials or live deployment state are recorded.
 - What to try next: Continue repository-only implementation and document exact human steps.
 

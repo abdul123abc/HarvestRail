@@ -61,6 +61,13 @@ Verified by: Normal `npm install --no-audit --no-fund` succeeded; lint/build and
 Decisions: Normal npm install is now the supported path. Live credentials, market source URLs, deployment and demo video remain human TODO items.
 Next: Run the final diff check and commit locally.
 
+### 2026-11-28T21:20:00Z | Phase 3-4 | API fallback testing
+Did: Added `npm test`, a 4-case API route test file, and checked the missing-key/fixture fallback paths.
+Files changed: `package.json`, `src/lib/apiRoutes.test.ts`, `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.
+Verified by: `npm test` passed 30/30; `npm run lint` passed; `npm run build` passed.
+Decisions: Keep live ElevenLabs/Firecrawl verification and credentials as human-dependent work.
+Next: Commit this checkpoint locally and stop for human deployment actions.
+
 ### 2026-11-28T18:21:00Z | Phase 0 | Task 0.1
 Did: Verified the required instruction, prompt and memory files exist in the repository.
 Files changed: `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.
