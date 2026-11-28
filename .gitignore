@@ -9,3 +9,4 @@ coverage/
 keys/
 *.json.keypair
 *.keypair
+.env
