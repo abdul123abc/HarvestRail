@@ -27,6 +27,10 @@ import {
 import { BatchDetailsDrawer } from './BatchDetailsDrawer';
 import { BatchProgressBar, stageToPlainLabel } from './BatchProgressBar';
 import { FileFingerprintTool } from './FileFingerprintTool';
+import { VoiceInput } from './VoiceInput';
+import { parseBatchSpeech } from '../lib/parseBatchSpeech';
+import { VoiceReceipt } from './VoiceReceipt';
+import { FairPricePanel } from './FairPricePanel';
 import { ROLE_META, type GuidedRole } from './RoleLanding';
 
 export interface ActionHandlers {
@@ -419,6 +423,23 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
           </button>
         </div>
 
+        <VoiceInput
+          onTranscript={(text) => {
+            const parsed = parseBatchSpeech(text);
+            if (parsed.crop) setCropType(parsed.crop as CropTypeOption);
+            if (parsed.bags) setBagCount(String(parsed.bags));
+            if (parsed.bagWeightKg) setBagWeightKg(String(parsed.bagWeightKg));
+            if (parsed.location) setLocation(parsed.location);
+          }}
+          batchParams={{
+            bags: parseInt(bagCount, 10) || 0,
+            crop: cropType,
+            kg: (parseInt(bagCount, 10) || 0) * (parseInt(bagWeightKg, 10) || 0),
+          }}
+        />
+
+        <FairPricePanel crop={cropType} />
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
             <label
@@ -613,7 +634,7 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
             className="w-full sm:w-auto min-h-[48px] px-8 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0"
           >
             {busy && <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />}
-            <span>{busy ? 'Recording batch on Devnet...' : 'Register crop batch'}</span>
+            <span>{busy ? 'Recording batch on Devnet...' : 'Yes, this is correct — register batch'}</span>
           </button>
         </div>
       </form>
@@ -1425,6 +1446,23 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
         disputed={selectedOrder?.disputed}
         hasBatch={Boolean(selectedBatch)}
       />
+
+      {selectedBatch && (
+        <FairPricePanel crop={selectedBatch.cropType} />
+      )}
+
+      {selectedBatch?.stage === 'EscrowFunded' && (
+        <VoiceReceipt template="escrow_funded" />
+      )}
+      {selectedBatch?.stage === 'DeliveryAttested' && (
+        <VoiceReceipt template="delivery_confirmed" />
+      )}
+      {selectedBatch?.stage === 'Paid' && (
+        <VoiceReceipt
+          template="payment_released"
+          amount={selectedOrder?.amountSol}
+        />
+      )}
 
       <div key={`${role}-${selectedBatch?.stage ?? 'empty'}`} className="hr-fade-up">
         {role === 'cooperative' && renderCooperativeJob()}

@@ -10,6 +10,10 @@ if (typeof g.global === 'undefined') {
 
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import LandingPage from './components/LandingPage';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(<App />);
+const path = window.location.pathname.replace(/\/+$/, '') || '/';
+createRoot(document.getElementById('root')!).render(
+  path === '/app' ? <App /> : <LandingPage />
+);
