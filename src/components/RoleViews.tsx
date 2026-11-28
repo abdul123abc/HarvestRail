@@ -1426,10 +1426,12 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
         hasBatch={Boolean(selectedBatch)}
       />
 
-      {role === 'cooperative' && renderCooperativeJob()}
-      {role === 'inspector' && renderInspectorJob()}
-      {role === 'buyer' && renderBuyerJob()}
-      {role === 'admin' && renderAdminJob()}
+      <div key={`${role}-${selectedBatch?.stage ?? 'empty'}`} className="hr-fade-up">
+        {role === 'cooperative' && renderCooperativeJob()}
+        {role === 'inspector' && renderInspectorJob()}
+        {role === 'buyer' && renderBuyerJob()}
+        {role === 'admin' && renderAdminJob()}
+      </div>
 
       <BatchDetailsDrawer
         snapshot={snapshot}

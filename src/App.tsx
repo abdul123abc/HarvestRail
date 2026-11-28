@@ -7,11 +7,11 @@ import {
   Loader2,
   Moon,
   RefreshCw,
-  Sprout,
   Sun,
   Wallet,
   X,
 } from 'lucide-react';
+import { HarvestRailLogo } from './components/HarvestRailLogo';
 import { shortAddress } from './lib/crypto';
 import { loadBatchLabels, saveBatchLabel, type BatchLocalMetadata } from './lib/localLabels';
 import {
@@ -835,18 +835,16 @@ export default function App() {
           <button
             type="button"
             onClick={() => setSelectedRole(null)}
-            className="min-h-[48px] px-2 py-2 flex items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 rounded-xl"
+            className="group min-h-[48px] px-2 py-2 flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 rounded-xl transition-transform duration-200 active:scale-[0.98]"
           >
-            <span className="p-2 rounded-xl bg-emerald-700 dark:bg-emerald-600 text-white shrink-0">
-              <Sprout className="w-5 h-5" aria-hidden="true" />
-            </span>
+            <HarvestRailLogo size={36} />
             <span className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
               HarvestRail
             </span>
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-2 min-h-[48px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-800 dark:text-slate-100 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2 min-h-[48px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-800 dark:text-slate-100 cursor-pointer select-none transition-colors duration-200">
               <input
                 type="checkbox"
                 checked={practiceMode}
@@ -860,12 +858,18 @@ export default function App() {
               type="button"
               onClick={() => setDarkMode((d) => !d)}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="min-h-[48px] px-4 py-2 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-2 transition-colors"
+              className="group min-h-[48px] px-4 py-2 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-2 transition-all duration-200 active:scale-[0.98]"
             >
               {darkMode ? (
-                <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <Sun
+                  className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:rotate-45"
+                  aria-hidden="true"
+                />
               ) : (
-                <Moon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <Moon
+                  className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:-rotate-12"
+                  aria-hidden="true"
+                />
               )}
               <span className="hidden sm:inline">{darkMode ? 'Light mode' : 'Dark mode'}</span>
             </button>
@@ -1014,7 +1018,7 @@ export default function App() {
         {banner.kind !== 'idle' && (
           <div
             role="status"
-            className={`p-4 rounded-2xl border flex items-start justify-between gap-4 ${
+            className={`hr-slide-down p-4 rounded-2xl border flex items-start justify-between gap-4 ${
               banner.kind === 'success'
                 ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-950 dark:text-emerald-100'
                 : 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-800 text-red-950 dark:text-red-100'
@@ -1066,27 +1070,29 @@ export default function App() {
           </div>
         )}
 
-        {!selectedRole ? (
-          <RoleLanding
-            onSelectRole={(r) => setSelectedRole(r)}
-            batchCount={activeSnapshot.batches.length}
-            registryInitialized={activeSnapshot.registry.initialized}
-          />
-        ) : (
-          <RoleViews
-            role={selectedRole}
-            snapshot={activeSnapshot}
-            selectedBatchPda={selectedBatchPda}
-            onSelectBatchPda={setSelectedBatchPda}
-            connectedWallet={activeWalletAddress}
-            connectedProfile={activeProfile}
-            batchLabels={batchLabels}
-            isPracticeMode={practiceMode}
-            busy={busy}
-            onBackToRoles={() => setSelectedRole(null)}
-            handlers={handlers}
-          />
-        )}
+        <div key={selectedRole ?? 'landing'} className="hr-fade-up">
+          {!selectedRole ? (
+            <RoleLanding
+              onSelectRole={(r) => setSelectedRole(r)}
+              batchCount={activeSnapshot.batches.length}
+              registryInitialized={activeSnapshot.registry.initialized}
+            />
+          ) : (
+            <RoleViews
+              role={selectedRole}
+              snapshot={activeSnapshot}
+              selectedBatchPda={selectedBatchPda}
+              onSelectBatchPda={setSelectedBatchPda}
+              connectedWallet={activeWalletAddress}
+              connectedProfile={activeProfile}
+              batchLabels={batchLabels}
+              isPracticeMode={practiceMode}
+              busy={busy}
+              onBackToRoles={() => setSelectedRole(null)}
+              handlers={handlers}
+            />
+          )}
+        </div>
 
         <aside
           aria-label="Record scope disclosure"
@@ -1133,7 +1139,7 @@ export default function App() {
           aria-labelledby="wallet-dialog-title"
           className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-6 space-y-4">
+          <div className="hr-fade-up w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 id="wallet-dialog-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
                 Connect Solana Devnet Wallet

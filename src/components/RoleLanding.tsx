@@ -100,15 +100,23 @@ export const RoleLanding: React.FC<RoleLandingProps> = ({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {ROLE_CARDS.map((card) => {
+        {ROLE_CARDS.map((card, idx) => {
           const meta = ROLE_META[card.id];
           const Icon = meta.icon;
+          const delayClass =
+            idx === 1
+              ? '[animation-delay:45ms]'
+              : idx === 2
+              ? '[animation-delay:90ms]'
+              : idx === 3
+              ? '[animation-delay:135ms]'
+              : '';
           return (
             <button
               key={card.id}
               type="button"
               onClick={() => onSelectRole(card.id)}
-              className="group text-left min-h-[168px] p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl hover:border-emerald-600 dark:hover:border-emerald-500 transition-colors flex flex-col justify-between gap-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              className={`hr-fade-up ${delayClass} group text-left min-h-[168px] p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl hover:border-emerald-600 dark:hover:border-emerald-500 hover:-translate-y-0.5 active:scale-[0.99] transition-all duration-200 flex flex-col justify-between gap-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700`}
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -132,7 +140,7 @@ export const RoleLanding: React.FC<RoleLandingProps> = ({
               <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
                 <span>{card.actionHint}</span>
                 <ArrowRight
-                  className="w-4 h-4 transition-transform group-hover:translate-x-0.5 shrink-0"
+                  className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1 shrink-0"
                   aria-hidden="true"
                 />
               </div>

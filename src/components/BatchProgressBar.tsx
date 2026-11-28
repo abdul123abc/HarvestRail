@@ -60,7 +60,9 @@ export const BatchProgressBar: React.FC<BatchProgressBarProps> = ({
           return (
             <div key={step.stage} className="min-w-0 space-y-2">
               <div
-                className={`h-2 rounded-full transition-colors ${
+                className={`h-2 rounded-full transition-all duration-300 ${
+                  completed || active ? 'hr-progress-bar ' : ''
+                }${
                   disputed && active
                     ? 'bg-red-600 dark:bg-red-500'
                     : completed
@@ -73,7 +75,7 @@ export const BatchProgressBar: React.FC<BatchProgressBarProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 {completed && (
                   <Check
-                    className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 hidden sm:block"
+                    className="hr-pop w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 hidden sm:block"
                     aria-hidden="true"
                   />
                 )}
