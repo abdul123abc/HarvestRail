@@ -2,11 +2,40 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+
+function safeCrossFetchPlugin(): Plugin {
+  const transformCrossFetch = (code: string) => {
+    if (!code.includes('this.fetch = false;')) {
+      return null;
+    }
+    const patched = code.replace(
+      /function F\(\)\s*\{\s*this\.fetch = false;\s*this\.DOMException = ([^;\n}]+);?\s*\}/g,
+      (_match, domExExpr) =>
+        `function F() {
+  Object.defineProperty(this, 'fetch', { value: false, writable: true, configurable: true, enumerable: true });
+  Object.defineProperty(this, 'DOMException', { value: ${domExExpr}, writable: true, configurable: true, enumerable: true });
+  Object.defineProperty(this, 'Headers', { value: undefined, writable: true, configurable: true, enumerable: true });
+  Object.defineProperty(this, 'Request', { value: undefined, writable: true, configurable: true, enumerable: true });
+  Object.defineProperty(this, 'Response', { value: undefined, writable: true, configurable: true, enumerable: true });
+}`
+    );
+    return patched !== code ? { code: patched, map: null } : null;
+  };
+
+  return {
+    name: 'safe-cross-fetch-define-property',
+    transform(code) {
+      return transformCrossFetch(code);
+    },
+  };
+}
 
 export default defineConfig(() => {
+  const fetchFixPlugin = safeCrossFetchPlugin();
   return {
     plugins: [
+      fetchFixPlugin,
       react(),
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like
@@ -23,11 +52,16 @@ export default defineConfig(() => {
           const srcAssets = path.resolve(__dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+            fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
           }
         },
       },
     ],
+    optimizeDeps: {
+      rolldownOptions: {
+        plugins: [fetchFixPlugin as never],
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

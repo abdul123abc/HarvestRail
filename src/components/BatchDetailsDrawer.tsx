@@ -1,15 +1,24 @@
 import React from 'react';
 import { ChevronDown, ExternalLink } from 'lucide-react';
 import { shortAddress } from '../lib/crypto';
-import type { ChainCropBatch, ChainEscrowOrder } from '../lib/programClient';
+import type { BatchLocalMetadata } from '../lib/localLabels';
+import type {
+  ChainCropBatch,
+  ChainEscrowOrder,
+  ChainSnapshot,
+} from '../lib/programClient';
 import { explorerAddressUrl } from '../lib/solanaRpc';
+import { stageToPlainLabel } from './BatchProgressBar';
 import { FileFingerprintTool } from './FileFingerprintTool';
 
 interface BatchDetailsDrawerProps {
-  batch: ChainCropBatch;
-  order?: ChainEscrowOrder;
-  farmerLabel?: string;
+  snapshot: ChainSnapshot;
+  selectedBatch?: ChainCropBatch;
+  selectedOrder?: ChainEscrowOrder;
+  batchLabels: Record<string, BatchLocalMetadata>;
+  onSelectBatchPda: (pda: string) => void;
   isPracticeMode?: boolean;
+  extraContent?: React.ReactNode;
 }
 
 function formatDate(unixSec: number | null): string {
@@ -18,160 +27,238 @@ function formatDate(unixSec: number | null): string {
 }
 
 export const BatchDetailsDrawer: React.FC<BatchDetailsDrawerProps> = ({
-  batch,
-  order,
-  farmerLabel,
+  snapshot,
+  selectedBatch,
+  selectedOrder,
+  batchLabels,
+  onSelectBatchPda,
   isPracticeMode,
+  extraContent,
 }) => {
-  const zeroHash = /^0+$/.test(batch.verifierEvidenceHash);
+  const zeroFingerprint = selectedBatch
+    ? /^0+$/.test(selectedBatch.verifierEvidenceHash)
+    : true;
+  const farmerLabel = selectedBatch ? batchLabels[selectedBatch.pda]?.farmerLabel : undefined;
 
   return (
-    <details className="group border border-slate-200 rounded-xl bg-white">
-      <summary className="list-none cursor-pointer min-h-[44px] px-4 py-3 flex items-center justify-between gap-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 rounded-xl">
-        <span>Details (vault, timestamps &amp; file fingerprint check)</span>
+    <details className="group border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900">
+      <summary className="list-none cursor-pointer min-h-[48px] px-4 sm:px-6 py-4 flex items-center justify-between gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 rounded-2xl">
+        <span>Details (ledger, file fingerprints &amp; account records)</span>
         <ChevronDown
-          className="w-4 h-4 text-slate-500 transition-transform group-open:rotate-180 shrink-0"
+          className="w-5 h-5 text-slate-500 dark:text-slate-400 transition-transform group-open:rotate-180 shrink-0"
           aria-hidden="true"
         />
       </summary>
 
-      <div className="px-4 pb-4 pt-2 border-t border-slate-100 space-y-4 text-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-            <p className="font-semibold text-slate-900">Batch Summary</p>
-            <p className="text-slate-700">
-              <span className="text-slate-500">Crop:</span> {batch.cropType}
-            </p>
-            <p className="text-slate-700">
-              <span className="text-slate-500">Quantity:</span> {batch.bagCount} bags ×{' '}
-              {batch.bagWeightKg} kg = {batch.totalWeightKg.toLocaleString()} kg
-            </p>
-            <p className="text-slate-700">
-              <span className="text-slate-500">Asking price:</span> {batch.priceSol.toFixed(4)} SOL
-            </p>
-            <p className="text-slate-700">
-              <span className="text-slate-500">Location:</span> {batch.location}
-            </p>
-            {farmerLabel && (
-              <p className="text-slate-700">
-                <span className="text-slate-500">Farmer label (local):</span> {farmerLabel}
-              </p>
-            )}
+      <div className="px-4 sm:px-6 pb-6 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-6 text-sm">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              Batch ledger ({snapshot.batches.length})
+            </h3>
           </div>
 
-          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-            <p className="font-semibold text-slate-900">Wallets &amp; Vault</p>
-            <p className="text-slate-700 flex items-center justify-between gap-2">
-              <span className="text-slate-500">Cooperative wallet:</span>
-              <span className="font-mono">{shortAddress(batch.farmer, 5)}</span>
-            </p>
-            <p className="text-slate-700 flex items-center justify-between gap-2">
-              <span className="text-slate-500">Inspector wallet:</span>
-              <span className="font-mono">
-                {batch.verifier ? shortAddress(batch.verifier, 5) : 'Waiting for inspector'}
-              </span>
-            </p>
-            <p className="text-slate-700 flex items-center justify-between gap-2">
-              <span className="text-slate-500">Batch account:</span>
-              {isPracticeMode ? (
-                <span className="font-mono">{shortAddress(batch.pda, 5)}</span>
-              ) : (
-                <a
-                  href={explorerAddressUrl(batch.pda)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-mono text-emerald-700 hover:underline inline-flex items-center gap-1"
-                >
-                  {shortAddress(batch.pda, 5)}
-                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                </a>
-              )}
-            </p>
-            {order && (
-              <>
-                <p className="text-slate-700 flex items-center justify-between gap-2">
-                  <span className="text-slate-500">Buyer wallet:</span>
-                  <span className="font-mono">{shortAddress(order.buyer, 5)}</span>
+          {snapshot.batches.length === 0 ? (
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300">
+              No crop batches yet — open the Cooperative role to register your first batch.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+              {snapshot.batches.map((b) => {
+                const isSelected = selectedBatch?.pda === b.pda;
+                const lbl = batchLabels[b.pda]?.farmerLabel;
+                const order = snapshot.orders[b.pda];
+                return (
+                  <div
+                    key={b.pda}
+                    className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                      isSelected
+                        ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700'
+                        : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    <div className="min-w-0 space-y-2">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 break-words">
+                        Batch #{b.batchId} · {b.cropType} ({b.totalWeightKg.toLocaleString()} kg)
+                        {lbl ? ` · ${lbl}` : ''}
+                      </p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                        {b.priceSol.toFixed(4)} SOL · {stageToPlainLabel(b.stage)}
+                        {order?.disputed ? ' · Disputed' : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onSelectBatchPda(b.pda)}
+                      className={`w-full sm:w-auto min-h-[48px] px-4 py-2 text-sm font-semibold rounded-xl border transition-colors shrink-0 ${
+                        isSelected
+                          ? 'bg-emerald-700 dark:bg-emerald-600 text-white border-emerald-700 dark:border-emerald-600'
+                          : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border-slate-300 dark:border-slate-700 hover:border-emerald-600 dark:hover:border-emerald-500'
+                      }`}
+                    >
+                      {isSelected ? 'Selected' : 'Select batch'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {extraContent}
+
+        {selectedBatch ? (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Batch Summary</p>
+                <p className="text-slate-700 dark:text-slate-300">
+                  <span className="text-slate-500 dark:text-slate-400">Crop:</span> {selectedBatch.cropType}
                 </p>
-                <p className="text-slate-700 flex items-center justify-between gap-2">
-                  <span className="text-slate-500">Escrow vault:</span>
+                <p className="text-slate-700 dark:text-slate-300 tabular-nums">
+                  <span className="text-slate-500 dark:text-slate-400">Quantity:</span> {selectedBatch.bagCount} bags ×{' '}
+                  {selectedBatch.bagWeightKg} kg = {selectedBatch.totalWeightKg.toLocaleString()} kg
+                </p>
+                <p className="text-slate-700 dark:text-slate-300 tabular-nums">
+                  <span className="text-slate-500 dark:text-slate-400">Asking price:</span>{' '}
+                  {selectedBatch.priceSol.toFixed(4)} SOL
+                </p>
+                <p className="text-slate-700 dark:text-slate-300">
+                  <span className="text-slate-500 dark:text-slate-400">Location:</span> {selectedBatch.location}
+                </p>
+                {farmerLabel && (
+                  <p className="text-slate-700 dark:text-slate-300">
+                    <span className="text-slate-500 dark:text-slate-400">Farmer label (local):</span> {farmerLabel}
+                  </p>
+                )}
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Wallets &amp; Escrow Vault</p>
+                <p className="text-slate-700 dark:text-slate-300 flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400">Cooperative wallet:</span>
+                  <span className="font-mono">{shortAddress(selectedBatch.farmer, 5)}</span>
+                </p>
+                <p className="text-slate-700 dark:text-slate-300 flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400">Inspector wallet:</span>
+                  <span className="font-mono">
+                    {selectedBatch.verifier
+                      ? shortAddress(selectedBatch.verifier, 5)
+                      : 'Waiting for inspector'}
+                  </span>
+                </p>
+                <p className="text-slate-700 dark:text-slate-300 flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400">Batch record ID:</span>
                   {isPracticeMode ? (
-                    <span className="font-mono">{shortAddress(order.vaultPda, 5)}</span>
+                    <span className="font-mono">{shortAddress(selectedBatch.pda, 5)}</span>
                   ) : (
                     <a
-                      href={explorerAddressUrl(order.vaultPda)}
+                      href={explorerAddressUrl(selectedBatch.pda)}
                       target="_blank"
                       rel="noreferrer"
-                      className="font-mono text-emerald-700 hover:underline inline-flex items-center gap-1"
+                      className="font-mono text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-2"
                     >
-                      {shortAddress(order.vaultPda, 5)}
-                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                      {shortAddress(selectedBatch.pda, 5)}
+                      <ExternalLink className="w-4 h-4" aria-hidden="true" />
                     </a>
                   )}
                 </p>
-                <p className="text-slate-700 flex items-center justify-between gap-2">
-                  <span className="text-slate-500">Vault balance:</span>
-                  <span className="font-semibold text-slate-900">
-                    {order.vaultSol.toFixed(4)} SOL (Agreed: {order.amountSol.toFixed(4)} SOL)
-                  </span>
-                </p>
-              </>
-            )}
-          </div>
-        </div>
+                {selectedOrder && (
+                  <>
+                    <p className="text-slate-700 dark:text-slate-300 flex items-center justify-between gap-2">
+                      <span className="text-slate-500 dark:text-slate-400">Buyer wallet:</span>
+                      <span className="font-mono">{shortAddress(selectedOrder.buyer, 5)}</span>
+                    </p>
+                    <p className="text-slate-700 dark:text-slate-300 flex items-center justify-between gap-2">
+                      <span className="text-slate-500 dark:text-slate-400">Escrow vault:</span>
+                      {isPracticeMode ? (
+                        <span className="font-mono">{shortAddress(selectedOrder.vaultPda, 5)}</span>
+                      ) : (
+                        <a
+                          href={explorerAddressUrl(selectedOrder.vaultPda)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-mono text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-2"
+                        >
+                          {shortAddress(selectedOrder.vaultPda, 5)}
+                          <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                        </a>
+                      )}
+                    </p>
+                    <p className="text-slate-700 dark:text-slate-300 flex items-center justify-between gap-2 tabular-nums">
+                      <span className="text-slate-500 dark:text-slate-400">Escrow vault balance:</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        {selectedOrder.vaultSol.toFixed(4)} SOL (Agreed:{' '}
+                        {selectedOrder.amountSol.toFixed(4)} SOL)
+                      </span>
+                    </p>
+                  </>
+                )}
+              </div>
+            </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-            <p className="font-semibold text-slate-900">Cooperative Claim</p>
-            <p className="text-slate-700">
-              <span className="text-slate-500">Grade:</span> {batch.grade}
-            </p>
-            <p className="text-slate-700">
-              <span className="text-slate-500">Moisture note:</span> {batch.moistureNote || '—'}
-            </p>
-            <p className="text-slate-700">
-              <span className="text-slate-500">Logged at:</span> {formatDate(batch.createdAt)}
-            </p>
-            <p className="text-slate-500 pt-1">File fingerprint ({batch.farmerEvidenceType}):</p>
-            <p className="font-mono text-[11px] text-slate-700 break-all bg-white border border-slate-200 rounded px-2 py-1">
-              {batch.farmerEvidenceHash}
-            </p>
-          </div>
-
-          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
-            <p className="font-semibold text-slate-900">Inspector Confirmation</p>
-            <p className="text-slate-700">
-              <span className="text-slate-500">Confirmed grade:</span>{' '}
-              {batch.attestedGrade || 'Not inspected yet'}
-            </p>
-            <p className="text-slate-700">
-              <span className="text-slate-500">Confirmed moisture:</span>{' '}
-              {batch.attestedMoistureNote || '—'}
-            </p>
-            <p className="text-slate-700">
-              <span className="text-slate-500">Inspected at:</span>{' '}
-              {formatDate(batch.verifierAttestedAt)}
-            </p>
-            {!zeroHash && (
-              <>
-                <p className="text-slate-500 pt-1">
-                  Inspection file fingerprint ({batch.verifierEvidenceType}):
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Cooperative Claim</p>
+                <p className="text-slate-700 dark:text-slate-300">
+                  <span className="text-slate-500 dark:text-slate-400">Grade:</span> {selectedBatch.grade}
                 </p>
-                <p className="font-mono text-[11px] text-slate-700 break-all bg-white border border-slate-200 rounded px-2 py-1">
-                  {batch.verifierEvidenceHash}
+                <p className="text-slate-700 dark:text-slate-300">
+                  <span className="text-slate-500 dark:text-slate-400">Moisture note:</span>{' '}
+                  {selectedBatch.moistureNote || '—'}
                 </p>
-              </>
-            )}
-          </div>
-        </div>
+                <p className="text-slate-700 dark:text-slate-300">
+                  <span className="text-slate-500 dark:text-slate-400">Logged at:</span>{' '}
+                  {formatDate(selectedBatch.createdAt)}
+                </p>
+                <p className="text-slate-500 dark:text-slate-400 pt-2">
+                  File fingerprint ({selectedBatch.farmerEvidenceType}):
+                </p>
+                <p className="font-mono text-xs text-slate-700 dark:text-slate-300 break-all bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-2">
+                  {selectedBatch.farmerEvidenceHash}
+                </p>
+              </div>
 
-        <FileFingerprintTool
-          label="Verify original harvest file against this record"
-          mode="verify"
-          expectedFingerprint={batch.farmerEvidenceHash}
-          expectedLabel="the cooperative's harvest file fingerprint"
-          defaultSampleKind="crop_photo"
-        />
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Inspector Confirmation</p>
+                <p className="text-slate-700 dark:text-slate-300">
+                  <span className="text-slate-500 dark:text-slate-400">Confirmed grade:</span>{' '}
+                  {selectedBatch.attestedGrade || 'Not inspected yet'}
+                </p>
+                <p className="text-slate-700 dark:text-slate-300">
+                  <span className="text-slate-500 dark:text-slate-400">Confirmed moisture:</span>{' '}
+                  {selectedBatch.attestedMoistureNote || '—'}
+                </p>
+                <p className="text-slate-700 dark:text-slate-300">
+                  <span className="text-slate-500 dark:text-slate-400">Confirmed at:</span>{' '}
+                  {formatDate(selectedBatch.verifierAttestedAt)}
+                </p>
+                {!zeroFingerprint && (
+                  <>
+                    <p className="text-slate-500 dark:text-slate-400 pt-2">
+                      Inspection file fingerprint ({selectedBatch.verifierEvidenceType}):
+                    </p>
+                    <p className="font-mono text-xs text-slate-700 dark:text-slate-300 break-all bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-2">
+                      {selectedBatch.verifierEvidenceHash}
+                    </p>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <FileFingerprintTool
+              label="Verify original harvest file against this record"
+              mode="verify"
+              expectedFingerprint={selectedBatch.farmerEvidenceHash}
+              expectedLabel="the cooperative's harvest file fingerprint"
+              defaultSampleKind="crop_photo"
+            />
+          </>
+        ) : (
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300">
+            Select or create a crop batch to inspect its escrow vault details and file fingerprints.
+          </div>
+        )}
       </div>
     </details>
   );

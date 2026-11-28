@@ -6,10 +6,9 @@ import {
   ClipboardCheck,
   Copy,
   Gavel,
+  Loader2,
   Lock,
-  Plus,
   ShieldCheck,
-  Sparkles,
   UserPlus,
 } from 'lucide-react';
 import { sha256Hex, shortAddress } from '../lib/crypto';
@@ -26,9 +25,9 @@ import {
   type EvidenceType,
 } from '../lib/programClient';
 import { BatchDetailsDrawer } from './BatchDetailsDrawer';
-import { BatchProgressBar } from './BatchProgressBar';
+import { BatchProgressBar, stageToPlainLabel } from './BatchProgressBar';
 import { FileFingerprintTool } from './FileFingerprintTool';
-import type { GuidedRole } from './RoleLanding';
+import { ROLE_META, type GuidedRole } from './RoleLanding';
 
 export interface ActionHandlers {
   onInitializeRegistry: () => Promise<void>;
@@ -95,13 +94,6 @@ interface RoleViewsProps {
   handlers: ActionHandlers;
 }
 
-const ROLE_TITLES: Record<GuidedRole, string> = {
-  cooperative: 'Cooperative or field agent',
-  inspector: 'Inspector',
-  buyer: 'Buyer',
-  admin: 'Admin',
-};
-
 function formatCountdown(secondsLeft: number): string {
   if (secondsLeft <= 0) return '0s (Finished)';
   const mins = Math.floor(secondsLeft / 60);
@@ -113,6 +105,9 @@ function formatCountdown(secondsLeft: number): string {
   if (mins > 0) return `${mins}m ${secs}s`;
   return `${secs}s`;
 }
+
+const INPUT_CLASS =
+  'w-full min-h-[48px] px-4 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500';
 
 export const RoleViews: React.FC<RoleViewsProps> = ({
   role,
@@ -131,7 +126,6 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
   const [copiedWallet, setCopiedWallet] = useState(false);
 
   // Cooperative batch form state
-  const [showCreateForm, setShowCreateForm] = useState(snapshot.batches.length === 0);
   const [farmerLabel, setFarmerLabel] = useState('');
   const [cropType, setCropType] = useState<CropTypeOption>('Maize');
   const [priceSol, setPriceSol] = useState('0.05');
@@ -195,7 +189,6 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
     setCoopEvidenceHex(demoFingerprint);
     setCoopEvidenceType('Photo');
     setCoopEvidenceName('sample_harvest_bags.jpg');
-    setShowCreateForm(true);
   };
 
   const handleUseDemoInspection = async () => {
@@ -214,87 +207,87 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
     window.setTimeout(() => setCopiedWallet(false), 1800);
   };
 
+  const roleMeta = ROLE_META[role];
+  const RoleIcon = roleMeta.icon;
+
   const renderWalletGate = (rolePurpose: string) => (
-    <div className="p-5 rounded-2xl bg-white border border-amber-300 shadow-xs space-y-3">
-      <div className="flex items-start gap-3">
-        <div className="p-2 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+    <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="flex items-start gap-4 min-w-0">
+        <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
           <Lock className="w-5 h-5" aria-hidden="true" />
         </div>
-        <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-wider text-amber-800">
-            Wallet needed
-          </p>
-          <h2 className="text-lg font-bold text-slate-900">
+        <div className="space-y-2 min-w-0">
+          <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Next action</p>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
             Connect your Solana Devnet wallet to {rolePurpose}
           </h2>
-          <p className="text-sm text-slate-600">
-            Every action sends a real transaction on Solana Devnet using your connected wallet (Phantom, Solflare, or Wallet Standard).
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            Every action sends a Devnet transaction from your connected wallet.
           </p>
         </div>
       </div>
       <button
         type="button"
         onClick={handlers.onOpenWalletModal}
-        className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors"
+        className="w-full lg:w-auto min-h-[48px] px-6 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 rounded-xl transition-colors inline-flex items-center justify-center gap-2 shrink-0"
       >
-        Connect Devnet wallet
+        <span>Connect Devnet wallet</span>
       </button>
     </div>
   );
 
-  const renderBatchSelectorCard = () => {
+  const renderBatchHeaderStrip = () => {
     if (!selectedBatch) return null;
-    const totalPriceDisplay = selectedBatch.priceSol.toFixed(4);
-    const labelText = selectedFarmerLabel ? `${selectedFarmerLabel} • ` : '';
-
+    const labelText = selectedFarmerLabel ? ` · ${selectedFarmerLabel}` : '';
     return (
-      <div className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-              Active Crop Batch
-            </p>
-            <h2 className="text-lg font-bold text-slate-900">
-              Batch #{selectedBatch.batchId} — {labelText}
-              {selectedBatch.bagCount} bags {selectedBatch.cropType} ({selectedBatch.totalWeightKg.toLocaleString()} kg)
-            </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
-              Asking price: <strong className="text-slate-900">{totalPriceDisplay} SOL</strong> • Location:{' '}
-              {selectedBatch.location}
-            </p>
-          </div>
-
-          {snapshot.batches.length > 1 && (
-            <div className="shrink-0">
-              <label htmlFor="batch-select" className="sr-only">
-                Select crop batch
-              </label>
-              <select
-                id="batch-select"
-                value={selectedBatch.pda}
-                onChange={(e) => onSelectBatchPda(e.target.value)}
-                className="min-h-[44px] w-full sm:w-auto px-3 py-2 text-sm font-medium text-slate-800 bg-slate-50 border border-slate-300 rounded-xl"
-              >
-                {snapshot.batches.map((b) => {
-                  const lbl = batchLabels[b.pda]?.farmerLabel;
-                  return (
-                    <option key={b.pda} value={b.pda}>
-                      Batch #{b.batchId} ({b.cropType}
-                      {lbl ? ` — ${lbl}` : ''}) [{b.stage}]
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-          )}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="min-w-0 space-y-2">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Selected crop batch</p>
+          <p className="text-base font-bold text-slate-900 dark:text-slate-100 break-words">
+            Batch #{selectedBatch.batchId} · {selectedBatch.bagCount} bags {selectedBatch.cropType} (
+            {selectedBatch.totalWeightKg.toLocaleString()} kg){labelText}
+          </p>
+          <p className="text-sm text-slate-600 dark:text-slate-300 tabular-nums">
+            Asking price:{' '}
+            <strong className="text-slate-900 dark:text-slate-100">
+              {selectedBatch.priceSol.toFixed(4)} SOL
+            </strong>{' '}
+            · {selectedBatch.location}
+          </p>
         </div>
 
-        <BatchProgressBar stage={selectedBatch.stage} disputed={selectedOrder?.disputed} />
+        {snapshot.batches.length > 1 && (
+          <div className="w-full sm:w-auto shrink-0">
+            <label htmlFor="batch-select" className="sr-only">
+              Switch active crop batch
+            </label>
+            <select
+              id="batch-select"
+              value={selectedBatch.pda}
+              onChange={(e) => onSelectBatchPda(e.target.value)}
+              className="min-h-[48px] w-full sm:w-auto px-4 py-2 text-sm font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl"
+            >
+              {snapshot.batches.map((b) => {
+                const lbl = batchLabels[b.pda]?.farmerLabel;
+                return (
+                  <option key={b.pda} value={b.pda}>
+                    Batch #{b.batchId} · {b.cropType}
+                    {lbl ? ` (${lbl})` : ''} · {stageToPlainLabel(b.stage)}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+        )}
       </div>
     );
   };
 
-  const renderCooperativeView = () => {
+  const renderCooperativeJob = () => {
+    if (!connectedWallet) {
+      return renderWalletGate('register crop batches and collect SOL payments');
+    }
+
     const canSettleSelected =
       selectedBatch &&
       selectedOrder &&
@@ -304,499 +297,529 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
       selectedOrder.deliveryAttestedAt !== null &&
       nowSec >= selectedOrder.deliveryAttestedAt + selectedOrder.acceptanceWindowSecs;
 
-    const needsRegistration =
-      connectedWallet && (!connectedProfile || connectedProfile.role !== 'Farmer');
+    const needsRegistration = !connectedProfile || connectedProfile.role !== 'Farmer';
+
+    if (needsRegistration) {
+      if (connectedProfile) {
+        return (
+          <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Account mismatch</p>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              Switch to a Cooperative wallet
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Your wallet ({shortAddress(connectedWallet, 5)}) is registered as{' '}
+              <strong>
+                {connectedProfile.role === 'Verifier' ? 'Inspector' : connectedProfile.role}
+              </strong>
+              . Connect a different wallet to register cooperative batches.
+            </p>
+          </div>
+        );
+      }
+
+      return (
+        <div className="p-6 bg-white dark:bg-slate-900 border border-emerald-600 dark:border-emerald-500 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              Next action · Step 1 of 5
+            </p>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              Register your wallet as a Cooperative
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Your cooperative wallet logs crop batches and receives SOL payouts once delivery is confirmed.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handlers.onRegisterSelf('Farmer')}
+            className="w-full lg:w-auto min-h-[48px] px-6 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0"
+          >
+            {busy ? (
+              <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+            ) : (
+              <UserPlus className="w-5 h-5" aria-hidden="true" />
+            )}
+            <span>{busy ? 'Confirming on Devnet...' : 'Register as Cooperative'}</span>
+          </button>
+        </div>
+      );
+    }
+
+    if (canSettleSelected && selectedBatch && selectedOrder) {
+      return (
+        <div className="p-6 bg-white dark:bg-slate-900 border border-emerald-600 dark:border-emerald-500 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              Next action · Step 5 of 5
+            </p>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+              Collect {selectedOrder.amountSol.toFixed(4)} SOL payment
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Delivery was confirmed and the buyer waiting period finished without a dispute. Release the SOL from the escrow vault now.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handlers.onSettleOrder(selectedBatch.pda, selectedBatch.farmer)}
+            className="w-full lg:w-auto min-h-[48px] px-6 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0"
+          >
+            {busy && <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />}
+            <span>{busy ? 'Releasing SOL from escrow vault...' : 'Collect SOL payment'}</span>
+          </button>
+        </div>
+      );
+    }
 
     const totalKgPreview =
       (parseInt(bagCount, 10) || 0) * (parseInt(bagWeightKg, 10) || 0);
 
     return (
-      <div className="space-y-5">
-        {!connectedWallet && renderWalletGate('register batches and receive payments')}
-
-        {connectedWallet && needsRegistration && (
-          <div className="p-5 bg-white border-2 border-emerald-600 rounded-2xl shadow-xs space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-              Step 1 of 5: Cooperative Setup
+      <form
+        className="p-6 bg-white dark:bg-slate-900 border border-emerald-600 dark:border-emerald-500 rounded-2xl space-y-6"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const harvestSec = Math.floor(new Date(harvestDateStr).getTime() / 1000) || nowSec;
+          await handlers.onCreateBatch({
+            farmerLabel: farmerLabel.trim(),
+            cropType,
+            priceSol: parseFloat(priceSol) || 0,
+            bagCount: parseInt(bagCount, 10) || 0,
+            bagWeightKg: parseInt(bagWeightKg, 10) || 0,
+            harvestDateSec: harvestSec,
+            location: location.trim(),
+            gradeClaim: gradeClaim.trim(),
+            moistureNote: moistureNote.trim(),
+            evidenceHex: coopEvidenceHex,
+            evidenceType: coopEvidenceType,
+            evidenceFileName: coopEvidenceName || 'crop_evidence.jpg',
+          });
+        }}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              Next action · Step 1 of 5
             </p>
-            {connectedProfile ? (
-              <p className="text-sm text-slate-700">
-                Your connected wallet ({shortAddress(connectedWallet, 5)}) is already registered as{' '}
-                <strong>{connectedProfile.role}</strong>. To create batches, switch to a different wallet for your cooperative.
-              </p>
-            ) : (
-              <>
-                <h2 className="text-lg font-bold text-slate-900">
-                  Register your wallet as a Cooperative / Field Agent
-                </h2>
-                <p className="text-sm text-slate-600">
-                  Your cooperative wallet registers batches on behalf of farmers and receives the SOL payout once delivery is confirmed.
-                </p>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => handlers.onRegisterSelf('Farmer')}
-                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
-                >
-                  <UserPlus className="w-4 h-4" aria-hidden="true" />
-                  <span>{busy ? 'Confirming on Devnet...' : 'Register as Cooperative / Farmer'}</span>
-                </button>
-              </>
-            )}
-          </div>
-        )}
-
-        {canSettleSelected && selectedBatch && (
-          <div className="p-5 bg-white border-2 border-emerald-600 rounded-2xl shadow-xs space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-              Step 5 of 5: Collect Payment
-            </p>
-            <h2 className="text-lg font-bold text-slate-900">
-              Waiting period ended — collect {selectedOrder!.amountSol.toFixed(4)} SOL now
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              Register a new crop batch
             </h2>
-            <p className="text-sm text-slate-600">
-              Delivery was confirmed and the buyer’s waiting period has finished without a dispute. Anyone can release the locked SOL to the cooperative wallet now.
-            </p>
-            <button
-              type="button"
-              disabled={busy || !connectedWallet}
-              onClick={() => handlers.onSettleOrder(selectedBatch.pda, selectedBatch.farmer)}
-              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-xl transition-colors"
+          </div>
+
+          <button
+            type="button"
+            onClick={handlePrefillDemoScript}
+            className="w-full sm:w-auto min-h-[48px] px-4 py-2 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl transition-colors shrink-0"
+          >
+            Fill sample values
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label
+              htmlFor="farmer-label"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
             >
-              {busy ? 'Releasing payment...' : 'Release payment to cooperative'}
-            </button>
+              Farmer name (local reference)
+            </label>
+            <input
+              id="farmer-label"
+              type="text"
+              value={farmerLabel}
+              onChange={(e) => setFarmerLabel(e.target.value)}
+              placeholder="e.g. Danjuma Farms"
+              className={INPUT_CLASS}
+            />
           </div>
-        )}
 
-        {(!connectedWallet || (connectedProfile && connectedProfile.role === 'Farmer')) && (
-          <div className="p-5 bg-white border-2 border-emerald-600 rounded-2xl shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                  Step 1 of 5: Register Crop Batch
-                </p>
-                <h2 className="text-lg font-bold text-slate-900">
-                  Log a harvest batch for inspection &amp; escrow
-                </h2>
-              </div>
+          <div>
+            <label
+              htmlFor="crop-type-select"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
+            >
+              Crop type
+            </label>
+            <select
+              id="crop-type-select"
+              value={cropType}
+              onChange={(e) => setCropType(e.target.value as CropTypeOption)}
+              className={INPUT_CLASS}
+            >
+              {CROP_TYPES.map((ct) => (
+                <option key={ct} value={ct}>
+                  {ct}
+                </option>
+              ))}
+            </select>
+          </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handlePrefillDemoScript}
-                  className="min-h-[44px] px-3.5 py-2 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-300 rounded-xl hover:bg-amber-100 inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <Sparkles className="w-4 h-4 text-amber-700" aria-hidden="true" />
-                  <span>Demo script</span>
-                </button>
-                {snapshot.batches.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowCreateForm((v) => !v)}
-                    className="min-h-[44px] px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl inline-flex items-center gap-1.5 transition-colors"
-                  >
-                    <Plus className="w-4 h-4" aria-hidden="true" />
-                    <span>{showCreateForm ? 'Hide form' : 'New batch'}</span>
-                  </button>
-                )}
-              </div>
-            </div>
+          <div>
+            <label
+              htmlFor="price-sol"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
+            >
+              Asking price (SOL)
+            </label>
+            <input
+              id="price-sol"
+              type="number"
+              step="0.001"
+              min="0.001"
+              required
+              value={priceSol}
+              onChange={(e) => setPriceSol(e.target.value)}
+              className={`${INPUT_CLASS} tabular-nums`}
+            />
+          </div>
 
-            {showCreateForm && (
-              <form
-                className="space-y-4 pt-2 border-t border-slate-100"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const harvestSec = Math.floor(new Date(harvestDateStr).getTime() / 1000) || nowSec;
-                  await handlers.onCreateBatch({
-                    farmerLabel: farmerLabel.trim(),
-                    cropType,
-                    priceSol: parseFloat(priceSol) || 0,
-                    bagCount: parseInt(bagCount, 10) || 0,
-                    bagWeightKg: parseInt(bagWeightKg, 10) || 0,
-                    harvestDateSec: harvestSec,
-                    location: location.trim(),
-                    gradeClaim: gradeClaim.trim(),
-                    moistureNote: moistureNote.trim(),
-                    evidenceHex: coopEvidenceHex,
-                    evidenceType: coopEvidenceType,
-                    evidenceFileName: coopEvidenceName || 'crop_evidence.jpg',
-                  });
-                }}
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label
+                htmlFor="bag-count"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
               >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label htmlFor="farmer-label" className="block text-xs font-semibold text-slate-700 mb-1">
-                      Farmer name (reference label)
-                    </label>
-                    <input
-                      id="farmer-label"
-                      type="text"
-                      value={farmerLabel}
-                      onChange={(e) => setFarmerLabel(e.target.value)}
-                      placeholder="e.g. Danjuma Farms (Demo)"
-                      className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="crop-type-select" className="block text-xs font-semibold text-slate-700 mb-1">
-                      Crop type
-                    </label>
-                    <select
-                      id="crop-type-select"
-                      value={cropType}
-                      onChange={(e) => setCropType(e.target.value as CropTypeOption)}
-                      className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                    >
-                      {CROP_TYPES.map((ct) => (
-                        <option key={ct} value={ct}>
-                          {ct}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label htmlFor="price-sol" className="block text-xs font-semibold text-slate-700 mb-1">
-                      Asking price (SOL)
-                    </label>
-                    <input
-                      id="price-sol"
-                      type="number"
-                      step="0.001"
-                      min="0.001"
-                      required
-                      value={priceSol}
-                      onChange={(e) => setPriceSol(e.target.value)}
-                      className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label htmlFor="bag-count" className="block text-xs font-semibold text-slate-700 mb-1">
-                        Bags
-                      </label>
-                      <input
-                        id="bag-count"
-                        type="number"
-                        min="1"
-                        required
-                        value={bagCount}
-                        onChange={(e) => setBagCount(e.target.value)}
-                        className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="bag-weight" className="block text-xs font-semibold text-slate-700 mb-1">
-                        Kg per bag
-                      </label>
-                      <input
-                        id="bag-weight"
-                        type="number"
-                        min="1"
-                        required
-                        value={bagWeightKg}
-                        onChange={(e) => setBagWeightKg(e.target.value)}
-                        className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="batch-location" className="block text-xs font-semibold text-slate-700 mb-1">
-                      Harvest location
-                    </label>
-                    <input
-                      id="batch-location"
-                      type="text"
-                      required
-                      maxLength={64}
-                      value={location}
-                      onChange={(e) => setLocation(e.target.value)}
-                      placeholder="e.g. Greenfield Valley Sector 4"
-                      className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="harvest-date" className="block text-xs font-semibold text-slate-700 mb-1">
-                      Harvest date
-                    </label>
-                    <input
-                      id="harvest-date"
-                      type="date"
-                      required
-                      value={harvestDateStr}
-                      onChange={(e) => setHarvestDateStr(e.target.value)}
-                      className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="grade-claim" className="block text-xs font-semibold text-slate-700 mb-1">
-                      Grade claim
-                    </label>
-                    <input
-                      id="grade-claim"
-                      type="text"
-                      required
-                      maxLength={32}
-                      value={gradeClaim}
-                      onChange={(e) => setGradeClaim(e.target.value)}
-                      placeholder="e.g. Grade A Yellow Maize"
-                      className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="moisture-note" className="block text-xs font-semibold text-slate-700 mb-1">
-                      Moisture note
-                    </label>
-                    <input
-                      id="moisture-note"
-                      type="text"
-                      maxLength={64}
-                      value={moistureNote}
-                      onChange={(e) => setMoistureNote(e.target.value)}
-                      placeholder="e.g. 12.4% sun-dried"
-                      className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                    />
-                  </div>
-                </div>
-
-                <FileFingerprintTool
-                  label="Attach crop photo or receipt (creates local file fingerprint)"
-                  mode="produce"
-                  defaultSampleKind="crop_photo"
-                  valueHex={coopEvidenceHex}
-                  onGenerated={(res) => {
-                    setCoopEvidenceHex(res.hex);
-                    setCoopEvidenceType(res.evidenceType);
-                    setCoopEvidenceName(res.fileName);
-                  }}
-                />
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <p className="text-xs text-slate-600">
-                    Total batch weight:{' '}
-                    <strong className="text-slate-900">{totalKgPreview.toLocaleString()} kg</strong>
-                  </p>
-                  <button
-                    type="submit"
-                    disabled={busy || !connectedWallet || !coopEvidenceHex}
-                    className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-xl transition-colors"
-                  >
-                    {busy ? 'Sending to Solana...' : 'Register batch'}
-                  </button>
-                </div>
-              </form>
-            )}
+                Bags
+              </label>
+              <input
+                id="bag-count"
+                type="number"
+                min="1"
+                required
+                value={bagCount}
+                onChange={(e) => setBagCount(e.target.value)}
+                className={`${INPUT_CLASS} tabular-nums`}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="bag-weight"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
+              >
+                Kg per bag
+              </label>
+              <input
+                id="bag-weight"
+                type="number"
+                min="1"
+                required
+                value={bagWeightKg}
+                onChange={(e) => setBagWeightKg(e.target.value)}
+                className={`${INPUT_CLASS} tabular-nums`}
+              />
+            </div>
           </div>
-        )}
 
-        {renderBatchSelectorCard()}
-        {selectedBatch && (
-          <BatchDetailsDrawer
-            batch={selectedBatch}
-            order={selectedOrder}
-            farmerLabel={selectedFarmerLabel}
-            isPracticeMode={isPracticeMode}
-          />
-        )}
-      </div>
+          <div>
+            <label
+              htmlFor="batch-location"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
+            >
+              Harvest location
+            </label>
+            <input
+              id="batch-location"
+              type="text"
+              required
+              maxLength={64}
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="e.g. Greenfield Valley Sector 4"
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="harvest-date"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
+            >
+              Harvest date
+            </label>
+            <input
+              id="harvest-date"
+              type="date"
+              required
+              value={harvestDateStr}
+              onChange={(e) => setHarvestDateStr(e.target.value)}
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="grade-claim"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
+            >
+              Grade claim
+            </label>
+            <input
+              id="grade-claim"
+              type="text"
+              required
+              maxLength={32}
+              value={gradeClaim}
+              onChange={(e) => setGradeClaim(e.target.value)}
+              placeholder="e.g. Grade A Yellow Maize"
+              className={INPUT_CLASS}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="moisture-note"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
+            >
+              Moisture note
+            </label>
+            <input
+              id="moisture-note"
+              type="text"
+              maxLength={64}
+              value={moistureNote}
+              onChange={(e) => setMoistureNote(e.target.value)}
+              placeholder="e.g. 12.4% sun-dried"
+              className={INPUT_CLASS}
+            />
+          </div>
+        </div>
+
+        <FileFingerprintTool
+          label="Attach crop photo or receipt (creates local file fingerprint)"
+          mode="produce"
+          defaultSampleKind="crop_photo"
+          valueHex={coopEvidenceHex}
+          onGenerated={(res) => {
+            setCoopEvidenceHex(res.hex);
+            setCoopEvidenceType(res.evidenceType);
+            setCoopEvidenceName(res.fileName);
+          }}
+        />
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-sm text-slate-600 dark:text-slate-300 tabular-nums">
+            Total batch weight:{' '}
+            <strong className="text-slate-900 dark:text-slate-100">
+              {totalKgPreview.toLocaleString()} kg
+            </strong>
+          </p>
+          <button
+            type="submit"
+            disabled={busy || !coopEvidenceHex}
+            className="w-full sm:w-auto min-h-[48px] px-8 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0"
+          >
+            {busy && <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />}
+            <span>{busy ? 'Recording batch on Devnet...' : 'Register crop batch'}</span>
+          </button>
+        </div>
+      </form>
     );
   };
 
-  const renderInspectorView = () => {
+  const renderInspectorJob = () => {
+    if (!connectedWallet) {
+      return renderWalletGate('confirm crop quality or physical delivery');
+    }
+
     const isApprovedInspector = Boolean(
       connectedProfile && connectedProfile.role === 'Verifier' && connectedProfile.active
     );
 
-    return (
-      <div className="space-y-5">
-        {!connectedWallet && renderWalletGate('confirm crop quality or delivery')}
-
-        {connectedWallet && !isApprovedInspector && (
-          <div className="p-5 bg-white border-2 border-amber-400 rounded-2xl shadow-xs space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-amber-800">
-              Inspector Approval Needed
-            </p>
-            <h2 className="text-lg font-bold text-slate-900">
-              Your wallet is not an active approved inspector yet
+    if (!isApprovedInspector) {
+      return (
+        <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-4">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Approval needed</p>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              Ask the Admin to approve your inspector wallet
             </h2>
-            <p className="text-sm text-slate-600">
-              Only the HarvestRail Admin can approve inspectors. Copy your wallet address below and approve it on the <strong>Admin</strong> screen.
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Copy your wallet address below, open the Admin role, and approve it once.
             </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="text-xs font-mono bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 break-all">
-                {connectedWallet}
-              </code>
-              <button
-                type="button"
-                onClick={copyMyAddress}
-                className="min-h-[44px] px-3.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 inline-flex items-center gap-1.5"
-              >
-                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{copiedWallet ? 'Copied' : 'Copy address'}</span>
-              </button>
-            </div>
           </div>
-        )}
-
-        {renderBatchSelectorCard()}
-
-        {!selectedBatch && (
-          <div className="p-5 bg-white border border-slate-200 rounded-2xl text-sm text-slate-600">
-            No crop batches have been logged yet. Ask a cooperative or field agent to log a batch first.
-          </div>
-        )}
-
-        {selectedBatch && isApprovedInspector && selectedBatch.stage === 'Created' && (
-          <form
-            className="p-5 bg-white border-2 border-emerald-600 rounded-2xl shadow-xs space-y-4"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              await handlers.onAttestBatch(selectedBatch.pda, {
-                attestedGrade,
-                attestedMoistureNote,
-                evidenceHex: inspEvidenceHex,
-                evidenceType: inspEvidenceType,
-                evidenceFileName: inspEvidenceName || 'inspection_report.pdf',
-              });
-            }}
+          <code className="block text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 break-all text-slate-800 dark:text-slate-200">
+            {connectedWallet}
+          </code>
+          <button
+            type="button"
+            onClick={copyMyAddress}
+            className="w-full sm:w-auto min-h-[48px] px-6 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                  Step 2 of 5: Inspect this batch
-                </p>
-                <h2 className="text-lg font-bold text-slate-900">
-                  Confirm crop quality &amp; attach inspection file
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={handleUseDemoInspection}
-                className="min-h-[44px] px-3.5 py-2 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-300 rounded-xl hover:bg-amber-100 inline-flex items-center gap-1.5"
+            <Copy className="w-5 h-5" aria-hidden="true" />
+            <span>{copiedWallet ? 'Wallet address copied' : 'Copy inspector wallet address'}</span>
+          </button>
+        </div>
+      );
+    }
+
+    if (!selectedBatch) {
+      return (
+        <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">No crop batches yet</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Ask a cooperative to register the first crop batch before you confirm quality.
+          </p>
+        </div>
+      );
+    }
+
+    if (selectedBatch.stage === 'Created') {
+      return (
+        <form
+          className="p-6 bg-white dark:bg-slate-900 border border-emerald-600 dark:border-emerald-500 rounded-2xl space-y-6"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            await handlers.onAttestBatch(selectedBatch.pda, {
+              attestedGrade,
+              attestedMoistureNote,
+              evidenceHex: inspEvidenceHex,
+              evidenceType: inspEvidenceType,
+              evidenceFileName: inspEvidenceName || 'inspection_report.pdf',
+            });
+          }}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                Next action · Step 2 of 5
+              </p>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                Confirm crop quality &amp; attach report
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={handleUseDemoInspection}
+              className="w-full sm:w-auto min-h-[48px] px-4 py-2 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl transition-colors shrink-0"
+            >
+              Fill sample report
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="insp-grade"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
               >
-                <Sparkles className="w-4 h-4 text-amber-700" aria-hidden="true" />
-                <span>Fill sample inspection</span>
-              </button>
+                Confirmed grade
+              </label>
+              <input
+                id="insp-grade"
+                type="text"
+                required
+                maxLength={32}
+                value={attestedGrade}
+                onChange={(e) => setAttestedGrade(e.target.value)}
+                className={INPUT_CLASS}
+              />
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="insp-grade" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Confirmed grade
-                </label>
-                <input
-                  id="insp-grade"
-                  type="text"
-                  required
-                  maxLength={32}
-                  value={attestedGrade}
-                  onChange={(e) => setAttestedGrade(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                />
-              </div>
-              <div>
-                <label htmlFor="insp-moisture" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Moisture check note
-                </label>
-                <input
-                  id="insp-moisture"
-                  type="text"
-                  maxLength={64}
-                  value={attestedMoistureNote}
-                  onChange={(e) => setAttestedMoistureNote(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                />
-              </div>
+            <div>
+              <label
+                htmlFor="insp-moisture"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
+              >
+                Moisture check note
+              </label>
+              <input
+                id="insp-moisture"
+                type="text"
+                maxLength={64}
+                value={attestedMoistureNote}
+                onChange={(e) => setAttestedMoistureNote(e.target.value)}
+                className={INPUT_CLASS}
+              />
             </div>
+          </div>
 
-            <FileFingerprintTool
-              label="Inspection report (PDF or photo)"
-              mode="produce"
-              defaultSampleKind="inspection_pdf"
-              valueHex={inspEvidenceHex}
-              onGenerated={(res) => {
-                setInspEvidenceHex(res.hex);
-                setInspEvidenceType(res.evidenceType);
-                setInspEvidenceName(res.fileName);
-              }}
-            />
+          <FileFingerprintTool
+            label="Inspection report (PDF or photo)"
+            mode="produce"
+            defaultSampleKind="inspection_pdf"
+            valueHex={inspEvidenceHex}
+            onGenerated={(res) => {
+              setInspEvidenceHex(res.hex);
+              setInspEvidenceType(res.evidenceType);
+              setInspEvidenceName(res.fileName);
+            }}
+          />
 
+          <div className="flex justify-end">
             <button
               type="submit"
               disabled={busy || !inspEvidenceHex}
-              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2"
+              className="w-full sm:w-auto min-h-[48px] px-8 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
             >
-              <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
-              <span>{busy ? 'Confirming on Solana...' : 'Confirm quality'}</span>
-            </button>
-          </form>
-        )}
-
-        {selectedBatch && isApprovedInspector && selectedBatch.stage === 'EscrowFunded' && (
-          <div className="p-5 bg-white border-2 border-emerald-600 rounded-2xl shadow-xs space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-              Step 4 of 5: Confirm physical delivery
-            </p>
-            <h2 className="text-lg font-bold text-slate-900">
-              Confirm Batch #{selectedBatch.batchId} arrived at destination
-            </h2>
-            <p className="text-sm text-slate-600">
-              Confirming delivery starts the buyer’s waiting period. If the buyer is happy, they can pay right away; if they stay silent after the waiting period, anyone can settle payment to the cooperative.
-            </p>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => handlers.onAttestDelivery(selectedBatch.pda)}
-              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-xl"
-            >
-              {busy ? 'Confirming delivery...' : 'Confirm delivery arrived'}
+              {busy ? (
+                <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+              ) : (
+                <ClipboardCheck className="w-5 h-5" aria-hidden="true" />
+              )}
+              <span>{busy ? 'Confirming on Devnet...' : 'Confirm quality'}</span>
             </button>
           </div>
-        )}
+        </form>
+      );
+    }
 
-        {selectedBatch &&
-          isApprovedInspector &&
-          selectedBatch.stage !== 'Created' &&
-          selectedBatch.stage !== 'EscrowFunded' && (
-            <div className="p-5 bg-white border border-slate-200 rounded-2xl space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                No inspector action required right now
-              </p>
-              <p className="text-sm text-slate-700">
-                {selectedBatch.stage === 'Verified'
-                  ? 'Quality is confirmed. Waiting for a Buyer to lock SOL in the escrow vault.'
-                  : selectedBatch.stage === 'DeliveryAttested'
-                  ? 'Delivery has been confirmed. Waiting for the Buyer to release payment.'
-                  : 'This batch is settled and the cooperative has been paid.'}
-              </p>
-            </div>
-          )}
+    if (selectedBatch.stage === 'EscrowFunded') {
+      return (
+        <div className="p-6 bg-white dark:bg-slate-900 border border-emerald-600 dark:border-emerald-500 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              Next action · Step 4 of 5
+            </p>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              Confirm physical delivery arrived
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Confirming delivery starts the buyer waiting period so the cooperative can be paid from the escrow vault.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handlers.onAttestDelivery(selectedBatch.pda)}
+            className="w-full lg:w-auto min-h-[48px] px-8 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0"
+          >
+            {busy && <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />}
+            <span>{busy ? 'Confirming delivery on Devnet...' : 'Confirm delivery arrived'}</span>
+          </button>
+        </div>
+      );
+    }
 
-        {selectedBatch && (
-          <BatchDetailsDrawer
-            batch={selectedBatch}
-            order={selectedOrder}
-            farmerLabel={selectedFarmerLabel}
-            isPracticeMode={isPracticeMode}
-          />
-        )}
+    return (
+      <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2">
+        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">All caught up</p>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+          No inspector action needed right now
+        </h2>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {selectedBatch.stage === 'Verified'
+            ? 'Quality is confirmed. Waiting for a Buyer to lock SOL in the escrow vault.'
+            : selectedBatch.stage === 'DeliveryAttested'
+            ? 'Delivery is confirmed. Waiting for the Buyer to release payment.'
+            : 'This batch is complete and the cooperative has been paid.'}
+        </p>
       </div>
     );
   };
 
-  const renderBuyerView = () => {
+  const renderBuyerJob = () => {
+    if (!connectedWallet) {
+      return renderWalletGate('lock SOL in an escrow vault or confirm delivery');
+    }
+
     const isRegisteredBuyer = Boolean(
       connectedProfile && connectedProfile.role === 'Buyer' && connectedProfile.active
     );
     const sameWalletAsFarmer = Boolean(
-      connectedWallet && selectedBatch && connectedWallet === selectedBatch.farmer
+      selectedBatch && connectedWallet === selectedBatch.farmer
     );
     const waitingRemaining =
       selectedOrder?.deliveryAttestedAt !== null && selectedOrder?.deliveryAttestedAt !== undefined
@@ -806,361 +829,510 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
       selectedOrder && nowSec >= selectedOrder.deliveryDeadline && !selectedOrder.deliveryAttested
     );
 
-    return (
-      <div className="space-y-5">
-        {!connectedWallet && renderWalletGate('lock payment in escrow or confirm delivery')}
-
-        {connectedWallet && !isRegisteredBuyer && (
-          <div className="p-5 bg-white border-2 border-emerald-600 rounded-2xl shadow-xs space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-              Buyer Setup
+    if (!isRegisteredBuyer) {
+      if (connectedProfile) {
+        return (
+          <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Account mismatch</p>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              Switch to a Buyer wallet
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Your wallet ({shortAddress(connectedWallet, 5)}) is registered as{' '}
+              <strong>
+                {connectedProfile.role === 'Verifier' ? 'Inspector' : connectedProfile.role}
+              </strong>
+              . Connect a Buyer wallet to lock SOL in escrow.
             </p>
-            {connectedProfile ? (
-              <p className="text-sm text-slate-700">
-                Your connected wallet ({shortAddress(connectedWallet, 5)}) is already registered as{' '}
-                <strong>{connectedProfile.role}</strong>. Switch to a Buyer wallet to fund escrow orders.
-              </p>
-            ) : (
-              <>
-                <h2 className="text-lg font-bold text-slate-900">
-                  Register your wallet as a Buyer
-                </h2>
-                <p className="text-sm text-slate-600">
-                  Once registered, you can lock SOL in a safe escrow vault until physical delivery is confirmed.
-                </p>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => handlers.onRegisterSelf('Buyer')}
-                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2"
-                >
-                  <UserPlus className="w-4 h-4" aria-hidden="true" />
-                  <span>{busy ? 'Registering...' : 'Register as Buyer'}</span>
-                </button>
-              </>
-            )}
           </div>
-        )}
+        );
+      }
 
-        {renderBatchSelectorCard()}
-
-        {!selectedBatch && (
-          <div className="p-5 bg-white border border-slate-200 rounded-2xl text-sm text-slate-600">
-            No crop batches are available yet.
+      return (
+        <div className="p-6 bg-white dark:bg-slate-900 border border-emerald-600 dark:border-emerald-500 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              Next action · Account setup
+            </p>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              Register your wallet as a Buyer
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Once registered, you can lock SOL in a safe escrow vault until physical delivery is confirmed.
+            </p>
           </div>
-        )}
-
-        {selectedBatch && isRegisteredBuyer && selectedBatch.stage === 'Verified' && (
-          <form
-            className="p-5 bg-white border-2 border-emerald-600 rounded-2xl shadow-xs space-y-4"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              await handlers.onFundEscrow(selectedBatch.pda, {
-                amountSol: parseFloat(escrowSol) || 0,
-                deliveryDeadlineSec: nowSec + deadlinePresetSecs,
-                acceptanceWindowSecs,
-              });
-            }}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handlers.onRegisterSelf('Buyer')}
+            className="w-full lg:w-auto min-h-[48px] px-8 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0"
           >
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                Step 3 of 5: Lock payment in escrow vault
-              </p>
-              <h2 className="text-lg font-bold text-slate-900">
-                Pay {selectedBatch.priceSol.toFixed(4)} SOL into escrow for Batch #{selectedBatch.batchId}
-              </h2>
-              <p className="text-sm text-slate-600 mt-1">
-                Funds remain safely locked in the escrow vault and can only go to the cooperative after delivery, or back to you if delivery misses the deadline.
-              </p>
-            </div>
-
-            {sameWalletAsFarmer && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-medium text-amber-900">
-                Notice: You are connected with the same wallet that created this batch. Switch to a different Buyer wallet before locking escrow.
-              </div>
+            {busy ? (
+              <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+            ) : (
+              <UserPlus className="w-5 h-5" aria-hidden="true" />
             )}
+            <span>{busy ? 'Confirming on Devnet...' : 'Register as Buyer'}</span>
+          </button>
+        </div>
+      );
+    }
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label htmlFor="escrow-sol" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Escrow amount (SOL)
-                </label>
-                <input
-                  id="escrow-sol"
-                  type="number"
-                  step="0.001"
-                  min={selectedBatch.priceSol}
-                  required
-                  value={escrowSol}
-                  onChange={(e) => setEscrowSol(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                />
-              </div>
+    if (!selectedBatch) {
+      return (
+        <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+            No crop batches available yet
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Check back after a cooperative registers a batch and an inspector confirms quality.
+          </p>
+        </div>
+      );
+    }
 
-              <div>
-                <label htmlFor="delivery-deadline" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Delivery deadline
-                </label>
-                <select
-                  id="delivery-deadline"
-                  value={deadlinePresetSecs}
-                  onChange={(e) => setDeadlinePresetSecs(Number(e.target.value))}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                >
-                  <option value={120}>2 minutes (Quick refund demo)</option>
-                  <option value={2 * 86400}>2 days</option>
-                  <option value={7 * 86400}>7 days</option>
-                  <option value={14 * 86400}>14 days</option>
-                </select>
-              </div>
+    if (selectedBatch.stage === 'Verified') {
+      return (
+        <form
+          className="p-6 bg-white dark:bg-slate-900 border border-emerald-600 dark:border-emerald-500 rounded-2xl space-y-6"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            await handlers.onFundEscrow(selectedBatch.pda, {
+              amountSol: parseFloat(escrowSol) || 0,
+              deliveryDeadlineSec: nowSec + deadlinePresetSecs,
+              acceptanceWindowSecs,
+            });
+          }}
+        >
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              Next action · Step 3 of 5
+            </p>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+              Lock {selectedBatch.priceSol.toFixed(4)} SOL in the escrow vault
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Funds stay locked in the escrow vault until delivery is confirmed, or return to you if delivery misses the deadline.
+            </p>
+          </div>
 
-              <div>
-                <label htmlFor="waiting-period" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Inspection waiting period
-                </label>
-                <select
-                  id="waiting-period"
-                  value={acceptanceWindowSecs}
-                  onChange={(e) => setAcceptanceWindowSecs(Number(e.target.value))}
-                  className="w-full min-h-[44px] px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white"
-                >
-                  <option value={30}>30 seconds (Demo)</option>
-                  <option value={3600}>1 hour</option>
-                  <option value={86400}>24 hours</option>
-                </select>
-              </div>
+          {sameWalletAsFarmer && (
+            <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-xs font-medium text-red-900 dark:text-red-200">
+              Switch to a different Buyer wallet — you cannot fund an escrow vault for your own cooperative batch.
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label
+                htmlFor="escrow-sol"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
+              >
+                Escrow amount (SOL)
+              </label>
+              <input
+                id="escrow-sol"
+                type="number"
+                step="0.001"
+                min={selectedBatch.priceSol}
+                required
+                value={escrowSol}
+                onChange={(e) => setEscrowSol(e.target.value)}
+                className={`${INPUT_CLASS} tabular-nums`}
+              />
             </div>
 
+            <div>
+              <label
+                htmlFor="delivery-deadline"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
+              >
+                Delivery deadline
+              </label>
+              <select
+                id="delivery-deadline"
+                value={deadlinePresetSecs}
+                onChange={(e) => setDeadlinePresetSecs(Number(e.target.value))}
+                className={INPUT_CLASS}
+              >
+                <option value={120}>2 minutes (Quick refund test)</option>
+                <option value={2 * 86400}>2 days</option>
+                <option value={7 * 86400}>7 days</option>
+                <option value={14 * 86400}>14 days</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="waiting-period"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
+              >
+                Inspection waiting period
+              </label>
+              <select
+                id="waiting-period"
+                value={acceptanceWindowSecs}
+                onChange={(e) => setAcceptanceWindowSecs(Number(e.target.value))}
+                className={INPUT_CLASS}
+              >
+                <option value={30}>30 seconds (Quick test)</option>
+                <option value={3600}>1 hour</option>
+                <option value={86400}>24 hours</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
             <button
               type="submit"
               disabled={busy || sameWalletAsFarmer}
-              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-xl"
+              className="w-full sm:w-auto min-h-[48px] px-8 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
             >
-              {busy ? 'Locking SOL...' : `Lock ${escrowSol} SOL in escrow vault`}
+              {busy && <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />}
+              <span>{busy ? 'Locking SOL in escrow vault...' : `Lock ${escrowSol} SOL in escrow vault`}</span>
             </button>
-          </form>
-        )}
+          </div>
+        </form>
+      );
+    }
 
-        {selectedBatch &&
-          selectedOrder &&
-          selectedBatch.stage === 'DeliveryAttested' &&
-          !selectedOrder.disputed && (
-            <div className="p-5 bg-white border-2 border-emerald-600 rounded-2xl shadow-xs space-y-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                  Step 5 of 5: Confirm receipt &amp; release payment
-                </p>
-                <h2 className="text-lg font-bold text-slate-900">
-                  Delivery is confirmed — pay {selectedOrder.amountSol.toFixed(4)} SOL to the cooperative
-                </h2>
-                {waitingRemaining !== null && (
-                  <p className="text-sm text-slate-600 mt-1">
-                    Waiting period remaining: <strong>{formatCountdown(waitingRemaining)}</strong>
-                  </p>
-                )}
-              </div>
+    if (selectedBatch.stage === 'EscrowFunded' && selectedOrder && deadlinePassed && !selectedOrder.disputed) {
+      return (
+        <div className="p-6 bg-white dark:bg-slate-900 border border-emerald-600 dark:border-emerald-500 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              Next action · Delivery deadline passed
+            </p>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+              Claim your {selectedOrder.vaultSol.toFixed(4)} SOL refund
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              The delivery deadline passed without confirmation. Reclaim your locked SOL from the escrow vault.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handlers.onRefundBuyer(selectedBatch.pda)}
+            className="w-full lg:w-auto min-h-[48px] px-8 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0"
+          >
+            {busy && <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />}
+            <span>{busy ? 'Refunding SOL from escrow vault...' : 'Claim full SOL refund'}</span>
+          </button>
+        </div>
+      );
+    }
 
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  disabled={busy || !connectedWallet}
-                  onClick={() => handlers.onAcceptDelivery(selectedBatch.pda, selectedBatch.farmer)}
-                  className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2"
-                >
-                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  <span>{busy ? 'Releasing SOL...' : 'Confirm receipt & pay cooperative'}</span>
-                </button>
-
-                {waitingRemaining !== null && waitingRemaining <= 0 && (
-                  <button
-                    type="button"
-                    disabled={busy || !connectedWallet}
-                    onClick={() => handlers.onSettleOrder(selectedBatch.pda, selectedBatch.farmer)}
-                    className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 text-sm font-semibold text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-xl hover:bg-emerald-100"
-                  >
-                    Settle after waiting period
-                  </button>
-                )}
-
-                {waitingRemaining !== null && waitingRemaining > 0 && (
-                  <button
-                    type="button"
-                    disabled={busy || !connectedWallet}
-                    onClick={() => handlers.onRaiseDispute(selectedBatch.pda)}
-                    className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 text-sm font-semibold text-red-700 bg-red-50 border border-red-200 rounded-xl hover:bg-red-100 inline-flex items-center justify-center gap-1.5"
-                  >
-                    <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-                    <span>Raise a dispute</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-        {selectedBatch &&
-          selectedOrder &&
-          selectedBatch.stage === 'EscrowFunded' &&
-          deadlinePassed &&
-          !selectedOrder.disputed && (
-            <div className="p-5 bg-white border-2 border-amber-500 rounded-2xl shadow-xs space-y-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-amber-800">
-                Delivery Deadline Passed
+    if (selectedBatch.stage === 'DeliveryAttested' && selectedOrder && !selectedOrder.disputed) {
+      const countdownEnded = waitingRemaining !== null && waitingRemaining <= 0;
+      return (
+        <div className="p-6 bg-white dark:bg-slate-900 border border-emerald-600 dark:border-emerald-500 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              Next action · Step 5 of 5
+            </p>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+              Confirm receipt &amp; pay {selectedOrder.amountSol.toFixed(4)} SOL
+            </h2>
+            {waitingRemaining !== null && (
+              <p className="text-sm text-slate-600 dark:text-slate-300 tabular-nums">
+                Waiting period remaining:{' '}
+                <strong className="text-slate-900 dark:text-slate-100">
+                  {formatCountdown(waitingRemaining)}
+                </strong>
               </p>
-              <h2 className="text-lg font-bold text-slate-900">
-                Reclaim your {selectedOrder.vaultSol.toFixed(4)} SOL from escrow
-              </h2>
-              <p className="text-sm text-slate-600">
-                The delivery deadline passed without delivery confirmation. You can claim a full refund now.
-              </p>
-              <button
-                type="button"
-                disabled={busy || !connectedWallet}
-                onClick={() => handlers.onRefundBuyer(selectedBatch.pda)}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 text-sm font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-xl"
-              >
-                {busy ? 'Refunding...' : 'Claim full refund'}
-              </button>
-            </div>
-          )}
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              countdownEnded
+                ? handlers.onSettleOrder(selectedBatch.pda, selectedBatch.farmer)
+                : handlers.onAcceptDelivery(selectedBatch.pda, selectedBatch.farmer)
+            }
+            className="w-full lg:w-auto min-h-[48px] px-8 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0"
+          >
+            {busy ? (
+              <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+            )}
+            <span>
+              {busy
+                ? 'Releasing SOL to cooperative...'
+                : countdownEnded
+                ? 'Release payment to cooperative'
+                : 'Confirm receipt & pay cooperative'}
+            </span>
+          </button>
+        </div>
+      );
+    }
 
-        {selectedBatch &&
-          selectedBatch.stage !== 'Verified' &&
-          selectedBatch.stage !== 'DeliveryAttested' &&
-          !(selectedBatch.stage === 'EscrowFunded' && deadlinePassed) && (
-            <div className="p-5 bg-white border border-slate-200 rounded-2xl space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Current Status
-              </p>
-              <p className="text-sm text-slate-700">
-                {selectedBatch.stage === 'Created'
-                  ? 'Waiting for an approved Inspector to confirm crop quality before payment can be locked.'
-                  : selectedBatch.stage === 'EscrowFunded'
-                  ? `Payment (${selectedOrder?.amountSol.toFixed(4) || '0'} SOL) is locked in the escrow vault. Waiting for an Inspector to confirm physical delivery.`
-                  : selectedOrder?.disputed
-                  ? 'This order is under dispute and awaiting an Admin decision.'
-                  : 'This batch is complete and paid.'}
-              </p>
-            </div>
-          )}
-
-        {selectedBatch && (
-          <BatchDetailsDrawer
-            batch={selectedBatch}
-            order={selectedOrder}
-            farmerLabel={selectedFarmerLabel}
-            isPracticeMode={isPracticeMode}
-          />
-        )}
+    return (
+      <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2">
+        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Current status</p>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+          No buyer action needed right now
+        </h2>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {selectedBatch.stage === 'Created'
+            ? 'Waiting for an approved Inspector to confirm crop quality before you can lock SOL in the escrow vault.'
+            : selectedBatch.stage === 'EscrowFunded'
+            ? `Payment (${selectedOrder?.amountSol.toFixed(4) || '0'} SOL) is locked in the escrow vault. Waiting for an Inspector to confirm physical delivery.`
+            : selectedOrder?.disputed
+            ? 'This order is under dispute and awaiting an Admin resolution.'
+            : 'This batch is complete and the cooperative has been paid.'}
+        </p>
       </div>
     );
   };
 
-  const renderAdminView = () => {
+  const renderAdminJob = () => {
+    if (!connectedWallet) {
+      return renderWalletGate('set up the registry, approve inspectors, or settle disputes');
+    }
+
     const adminStr = ADMIN_PUBLIC_KEY.toBase58();
-    const isAdminWallet = Boolean(
-      isPracticeMode || (connectedWallet && connectedWallet === adminStr)
-    );
-    const verifiers = Object.values(snapshot.actors).filter((a) => a.role === 'Verifier');
+    const isAdminWallet = Boolean(isPracticeMode || connectedWallet === adminStr);
     const disputedOrders = Object.values(snapshot.orders).filter(
       (o) => o.disputed && !o.settled
     );
 
-    return (
-      <div className="space-y-5">
-        {!connectedWallet && renderWalletGate('initialize the registry or manage inspectors')}
-
-        {connectedWallet && !isAdminWallet && (
-          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-900">
-            Admin actions require the designated Admin wallet:{' '}
-            <code className="font-mono font-semibold">{adminStr}</code>. You are currently connected as{' '}
-            <code className="font-mono">{shortAddress(connectedWallet, 5)}</code>.
-          </div>
-        )}
-
-        {!snapshot.registry.initialized ? (
-          <div className="p-5 bg-white border-2 border-emerald-600 rounded-2xl shadow-xs space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-              One-Time Setup Required
+    if (!snapshot.registry.initialized) {
+      return (
+        <div className="p-6 bg-white dark:bg-slate-900 border border-emerald-600 dark:border-emerald-500 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              Next action · First-time setup
             </p>
-            <h2 className="text-lg font-bold text-slate-900">
-              Initialize HarvestRail Registry on Solana Devnet
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              Initialize HarvestRail Registry
             </h2>
-            <p className="text-sm text-slate-600">
-              The deployed Devnet program needs its registry account initialized once by{' '}
-              <code className="font-mono text-xs">{shortAddress(adminStr, 6)}</code> before inspectors can be approved.
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Run this one-time setup from the Admin wallet ({shortAddress(adminStr, 6)}) before approving inspectors.
             </p>
+            {!isAdminWallet && (
+              <p className="text-xs font-semibold text-red-700 dark:text-red-400">
+                Connected wallet ({shortAddress(connectedWallet, 5)}) is not the designated Admin wallet.
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={busy || !isAdminWallet}
+            onClick={handlers.onInitializeRegistry}
+            className="w-full lg:w-auto min-h-[48px] px-8 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0"
+          >
+            {busy ? (
+              <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+            ) : (
+              <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+            )}
+            <span>{busy ? 'Initializing on Devnet...' : 'Initialize Registry'}</span>
+          </button>
+        </div>
+      );
+    }
+
+    if (disputedOrders.length > 0) {
+      const topDispute = disputedOrders[0];
+      const disputeBatch = snapshot.batches.find((b) => b.pda === topDispute.batchPda);
+      return (
+        <div className="p-6 bg-white dark:bg-slate-900 border border-red-400 dark:border-red-700 rounded-2xl space-y-4">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-red-700 dark:text-red-400">
+              <Gavel className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <p className="text-xs font-semibold">Next action · Resolve open dispute</p>
+            </div>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+              Decide escrow payout for Batch #{disputeBatch?.batchId ?? '?'} ({topDispute.vaultSol.toFixed(4)} SOL)
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Release locked SOL from the escrow vault to the cooperative or refund the buyer.
+            </p>
+            {!isAdminWallet && (
+              <p className="text-xs font-semibold text-red-700 dark:text-red-400">
+                Switch to Admin wallet {shortAddress(adminStr, 6)} to resolve disputes.
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <button
               type="button"
               disabled={busy || !isAdminWallet}
-              onClick={handlers.onInitializeRegistry}
-              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2"
+              onClick={() =>
+                handlers.onResolveDispute(
+                  topDispute.batchPda,
+                  topDispute.farmer,
+                  topDispute.buyer,
+                  true
+                )
+              }
+              className="w-full min-h-[48px] px-6 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
             >
-              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              <span>{busy ? 'Initializing...' : 'Initialize Registry'}</span>
+              {busy && <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />}
+              <span>{busy ? 'Resolving...' : 'Pay cooperative'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy || !isAdminWallet}
+              onClick={() =>
+                handlers.onResolveDispute(
+                  topDispute.batchPda,
+                  topDispute.farmer,
+                  topDispute.buyer,
+                  false
+                )
+              }
+              className="w-full min-h-[48px] px-6 py-2 text-base font-semibold text-slate-900 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 disabled:opacity-50 rounded-xl transition-colors"
+            >
+              Refund buyer
             </button>
           </div>
-        ) : (
-          <div className="p-5 bg-white border-2 border-emerald-600 rounded-2xl shadow-xs space-y-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                Inspector Governance
+        </div>
+      );
+    }
+
+    return (
+      <form
+        className="p-6 bg-white dark:bg-slate-900 border border-emerald-600 dark:border-emerald-500 rounded-2xl space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!verifierInput.trim()) return;
+          await handlers.onApproveVerifier(verifierInput.trim());
+          setVerifierInput('');
+        }}
+      >
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            Next action · Inspector access
+          </p>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+            Approve an inspector wallet
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Only approved inspectors can confirm crop quality and physical delivery.
+          </p>
+          {!isAdminWallet && (
+            <p className="text-xs font-semibold text-red-700 dark:text-red-400">
+              Switch to Admin wallet {shortAddress(adminStr, 6)} to approve inspectors.
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-end gap-4">
+          <div className="flex-1 min-w-0">
+            <label
+              htmlFor="verifier-wallet-input"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2"
+            >
+              Inspector wallet address
+            </label>
+            <input
+              id="verifier-wallet-input"
+              type="text"
+              required
+              value={verifierInput}
+              onChange={(e) => setVerifierInput(e.target.value)}
+              placeholder="Paste inspector Solana wallet address"
+              className={`${INPUT_CLASS} font-mono`}
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={busy || !isAdminWallet || !verifierInput.trim()}
+            className="w-full sm:w-auto min-h-[48px] px-8 py-2 text-base font-semibold text-white bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-2 transition-colors shrink-0"
+          >
+            {busy && <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />}
+            <span>{busy ? 'Approving on Devnet...' : 'Approve inspector'}</span>
+          </button>
+        </div>
+      </form>
+    );
+  };
+
+  const renderDetailsExtraContent = () => {
+    const verifiers = Object.values(snapshot.actors).filter((a) => a.role === 'Verifier');
+    const disputedOrders = Object.values(snapshot.orders).filter((o) => o.disputed && !o.settled);
+    const adminStr = ADMIN_PUBLIC_KEY.toBase58();
+    const isAdminWallet = Boolean(
+      isPracticeMode || (connectedWallet && connectedWallet === adminStr)
+    );
+
+    const waitingRemaining =
+      selectedOrder?.deliveryAttestedAt !== null && selectedOrder?.deliveryAttestedAt !== undefined
+        ? selectedOrder.deliveryAttestedAt + selectedOrder.acceptanceWindowSecs - nowSec
+        : null;
+
+    const canRaiseDispute = Boolean(
+      role === 'buyer' &&
+        connectedWallet &&
+        selectedBatch &&
+        selectedOrder &&
+        selectedBatch.stage === 'DeliveryAttested' &&
+        !selectedOrder.disputed &&
+        waitingRemaining !== null &&
+        waitingRemaining > 0
+    );
+
+    return (
+      <div className="space-y-6">
+        {canRaiseDispute && selectedBatch && (
+          <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 space-y-4">
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-red-900 dark:text-red-200">
+                Problem with this delivery?
               </p>
-              <h2 className="text-lg font-bold text-slate-900">
-                Approve or revoke an inspector wallet
-              </h2>
-              <p className="text-sm text-slate-600 mt-0.5">
-                Inspectors cannot self-register. Only the Admin can authorize an inspector wallet.
+              <p className="text-xs text-red-800 dark:text-red-300">
+                Opening a dispute freezes the escrow vault so an Admin can review and decide the payout.
               </p>
             </div>
-
-            <form
-              className="flex flex-col sm:flex-row gap-2.5"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!verifierInput.trim()) return;
-                await handlers.onApproveVerifier(verifierInput.trim());
-                setVerifierInput('');
-              }}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handlers.onRaiseDispute(selectedBatch.pda)}
+              className="w-full sm:w-auto min-h-[48px] px-4 py-2 text-sm font-semibold text-red-800 dark:text-red-200 bg-white dark:bg-slate-900 border border-red-300 dark:border-red-700 rounded-xl hover:bg-red-100 dark:hover:bg-red-950 inline-flex items-center justify-center gap-2"
             >
-              <label htmlFor="verifier-wallet-input" className="sr-only">
-                Inspector wallet address
-              </label>
-              <input
-                id="verifier-wallet-input"
-                type="text"
-                required
-                value={verifierInput}
-                onChange={(e) => setVerifierInput(e.target.value)}
-                placeholder="Paste inspector Solana wallet address"
-                className="flex-1 min-h-[44px] px-3 py-2 text-sm font-mono border border-slate-300 rounded-xl bg-white"
-              />
-              <button
-                type="submit"
-                disabled={busy || !isAdminWallet || !verifierInput.trim()}
-                className="min-h-[44px] px-5 py-2.5 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-xl shrink-0"
-              >
-                {busy ? 'Approving...' : 'Approve inspector'}
-              </button>
-            </form>
+              <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+              <span>Raise a dispute</span>
+            </button>
+          </div>
+        )}
 
-            {verifiers.length > 0 && (
-              <div className="pt-2 border-t border-slate-100 space-y-2">
-                <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                  Registered Inspectors ({verifiers.length})
-                </p>
+        {role === 'admin' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="space-y-4">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                Approved inspectors ({verifiers.length})
+              </h3>
+              {verifiers.length === 0 ? (
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300">
+                  No inspectors approved yet — paste an inspector wallet address above and click Approve inspector.
+                </div>
+              ) : (
                 <div className="space-y-2">
                   {verifiers.map((v) => (
                     <div
                       key={v.wallet}
-                      className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200"
+                      className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
-                      <div className="space-y-0.5">
-                        <p className="font-mono text-xs font-semibold text-slate-900">
+                      <div className="min-w-0 space-y-2">
+                        <p className="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100 break-all">
                           {shortAddress(v.wallet, 8)}
                         </p>
-                        <p className="text-xs text-slate-600">
+                        <p className="text-xs text-slate-600 dark:text-slate-300">
                           Status:{' '}
-                          <strong className={v.active ? 'text-emerald-700' : 'text-red-700'}>
+                          <strong
+                            className={
+                              v.active
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-red-700 dark:text-red-400'
+                            }
+                          >
                             {v.active ? 'Active' : 'Revoked'}
                           </strong>
                         </p>
@@ -1170,7 +1342,7 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
                           type="button"
                           disabled={busy || !isAdminWallet}
                           onClick={() => handlers.onRevokeVerifier(v.wallet)}
-                          className="min-h-[44px] px-4 py-2 text-xs font-semibold text-red-700 bg-white border border-red-200 rounded-xl hover:bg-red-50 disabled:opacity-50"
+                          className="w-full sm:w-auto min-h-[48px] px-4 py-2 text-sm font-semibold text-red-700 dark:text-red-300 bg-white dark:bg-slate-900 border border-red-200 dark:border-red-800 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/60 disabled:opacity-50 shrink-0"
                         >
                           Revoke
                         </button>
@@ -1179,7 +1351,7 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
                           type="button"
                           disabled={busy || !isAdminWallet}
                           onClick={() => handlers.onApproveVerifier(v.wallet)}
-                          className="min-h-[44px] px-4 py-2 text-xs font-semibold text-emerald-800 bg-white border border-emerald-200 rounded-xl hover:bg-emerald-50 disabled:opacity-50"
+                          className="w-full sm:w-auto min-h-[48px] px-4 py-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300 bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/60 disabled:opacity-50 shrink-0"
                         >
                           Re-approve
                         </button>
@@ -1187,89 +1359,87 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {disputedOrders.length > 0 && (
-          <div className="p-5 bg-white border-2 border-red-400 rounded-2xl shadow-xs space-y-4">
-            <div className="flex items-center gap-2 text-red-800">
-              <Gavel className="w-5 h-5" aria-hidden="true" />
-              <h3 className="text-base font-bold">Open Disputes ({disputedOrders.length})</h3>
+              )}
             </div>
-            {disputedOrders.map((o) => {
-              const b = snapshot.batches.find((item) => item.pda === o.batchPda);
-              return (
-                <div
-                  key={o.pda}
-                  className="p-4 rounded-xl bg-red-50/50 border border-red-200 space-y-3"
-                >
-                  <p className="text-sm font-semibold text-slate-900">
-                    Batch #{b?.batchId ?? '?'} — {o.vaultSol.toFixed(4)} SOL locked in vault
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    Cooperative: <span className="font-mono">{shortAddress(o.farmer, 5)}</span> • Buyer:{' '}
-                    <span className="font-mono">{shortAddress(o.buyer, 5)}</span>
-                  </p>
-                  <div className="flex flex-wrap gap-2.5">
-                    <button
-                      type="button"
-                      disabled={busy || !isAdminWallet}
-                      onClick={() => handlers.onResolveDispute(o.batchPda, o.farmer, o.buyer, true)}
-                      className="min-h-[44px] px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl disabled:opacity-50"
-                    >
-                      Pay cooperative
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy || !isAdminWallet}
-                      onClick={() => handlers.onResolveDispute(o.batchPda, o.farmer, o.buyer, false)}
-                      className="min-h-[44px] px-4 py-2 text-xs font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 rounded-xl disabled:opacity-50"
-                    >
-                      Refund buyer
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
 
-        {renderBatchSelectorCard()}
-        {selectedBatch && (
-          <BatchDetailsDrawer
-            batch={selectedBatch}
-            order={selectedOrder}
-            farmerLabel={selectedFarmerLabel}
-            isPracticeMode={isPracticeMode}
-          />
+            <div className="space-y-4">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                Open disputes ({disputedOrders.length})
+              </h3>
+              {disputedOrders.length === 0 ? (
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300">
+                  No open disputes — buyer disputes will appear here for review.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {disputedOrders.map((o) => {
+                    const b = snapshot.batches.find((item) => item.pda === o.batchPda);
+                    return (
+                      <div
+                        key={o.pda}
+                        className="p-4 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 space-y-2"
+                      >
+                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+                          Batch #{b?.batchId ?? '?'} · {o.vaultSol.toFixed(4)} SOL locked in escrow vault
+                        </p>
+                        <p className="text-xs text-slate-600 dark:text-slate-300">
+                          Cooperative: <span className="font-mono">{shortAddress(o.farmer, 5)}</span> · Buyer:{' '}
+                          <span className="font-mono">{shortAddress(o.buyer, 5)}</span>
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         )}
       </div>
     );
   };
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <button
           type="button"
           onClick={onBackToRoles}
-          className="min-h-[44px] px-3.5 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-100 inline-flex items-center gap-2 transition-colors"
+          className="min-h-[48px] px-4 py-2 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-2 transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Switch role</span>
         </button>
 
-        <span className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl">
-          Role: {ROLE_TITLES[role]}
+        <span
+          className={`min-h-[48px] px-4 py-2 text-sm font-semibold border rounded-xl inline-flex items-center gap-2 ${roleMeta.badgeClass}`}
+        >
+          <RoleIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{roleMeta.label}</span>
         </span>
       </div>
 
-      {role === 'cooperative' && renderCooperativeView()}
-      {role === 'inspector' && renderInspectorView()}
-      {role === 'buyer' && renderBuyerView()}
-      {role === 'admin' && renderAdminView()}
+      {renderBatchHeaderStrip()}
+
+      <BatchProgressBar
+        stage={selectedBatch ? selectedBatch.stage : 'Created'}
+        disputed={selectedOrder?.disputed}
+        hasBatch={Boolean(selectedBatch)}
+      />
+
+      {role === 'cooperative' && renderCooperativeJob()}
+      {role === 'inspector' && renderInspectorJob()}
+      {role === 'buyer' && renderBuyerJob()}
+      {role === 'admin' && renderAdminJob()}
+
+      <BatchDetailsDrawer
+        snapshot={snapshot}
+        selectedBatch={selectedBatch}
+        selectedOrder={selectedOrder}
+        batchLabels={batchLabels}
+        onSelectBatchPda={onSelectBatchPda}
+        isPracticeMode={isPracticeMode}
+        extraContent={renderDetailsExtraContent()}
+      />
     </section>
   );
 };
