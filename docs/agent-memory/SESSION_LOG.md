@@ -75,6 +75,13 @@ Verified by: `curl` checks against `https://harvest-rail.vercel.app/`, `/app`, `
 Decisions: Do not claim live ElevenLabs or Firecrawl output; only missing-key/fixture fallback behavior is verified.
 Next: Human adds credentials and approved source URLs, records the demo video and submits the hackathon entry.
 
+### 2026-11-28T22:05:00Z | Phase 2 | Landing redesign
+Did: Replaced the generic landing layout with an editorial dark/cream/orange visual system, real maize warehouse and inspector imagery, animated passport/escrow cards, marquees, role cards and AI feature panels.
+Files changed: `src/components/LandingPage.tsx`, `src/index.css`.
+Verified by: `npm test` passed 30/30, `npm run lint` passed, `npm run build` passed, and a local browser screenshot showed the hero with real imagery and animated UI elements.
+Decisions: Keep reduced-motion support and preserve the existing `/app` and `/` routes.
+Next: Commit and push the redesign to the existing PR branch.
+
 ### 2026-11-28T18:21:00Z | Phase 0 | Task 0.1
 Did: Verified the required instruction, prompt and memory files exist in the repository.
 Files changed: `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.

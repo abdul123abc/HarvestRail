@@ -2,10 +2,10 @@
 
 ## RESUME HERE
 - **Current phase:** Live verification complete checkpoint
-- **Last completed task:** Live Vercel route/API verification completed
-- **Exact next action:** Resume only for human-dependent credentials, approved source URLs, demo video and submission.
+- **Last completed task:** Landing-page visual redesign completed
+- **Exact next action:** Run visual and build verification, then resume only for human-dependent credentials, approved source URLs, demo video and submission.
 - **Files currently being edited:** Memory files only
-- **How to verify the last change:** Live `/` and `/app` returned 200; market-price returned a labelled fixture; ElevenLabs routes returned honest 503 missing-key responses.
+- **How to verify the last change:** `npm test`, `npm run lint`, and `npm run build` pass; local browser preview shows real batch/inspector imagery and animated editorial sections.
 - **Blockers:** Human actions remain for credentials, approved live source URLs, redeploy decision, video and submission.
 
 ## Roadmap
