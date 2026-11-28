@@ -92,7 +92,7 @@ function getInitialDarkMode(): boolean {
   } catch {
     // Ignore storage access errors
   }
-  return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
 function networkDisplayLabel(network?: WalletNetwork): string {

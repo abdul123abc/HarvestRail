@@ -33,6 +33,13 @@ Verified by: Repository search found no Memo transaction path; `npx tsx --test s
 Decisions: Marked existing implementation complete for these tasks because the deployed ID and IDL are present. Deployment is still an unresolved human action if a new redeploy is required.
 Next: Begin Phase 2 routing and landing-page implementation.
 
+### 2026-11-28T18:34:00Z | Phase 2 | Tasks 2.1-2.3
+Did: Added `/` landing routing, `/app` dApp routing, Vercel rewrites, landing sections, static OG metadata/image, and persisted theme behavior. Verified the existing guided role flow.
+Files changed: `src/main.tsx`, `src/App.tsx`, `src/components/LandingPage.tsx`, `index.html`, `public/og-harvestrail.svg`, `vercel.json`.
+Verified by: `npm run lint` passed; `npm run build` passed; `npx tsx --test src/lib/programClient.test.ts` passed 6/6; local Vite preview returned the app shell for `/` and `/app`.
+Decisions: Used history pathname routing with no client router dependency. Kept `/app` for the dApp and made `/` the landing page.
+Next: Implement Phase 3 task 3.1 ElevenLabs serverless routes.
+
 ### 2026-11-28T18:21:00Z | Phase 0 | Task 0.1
 Did: Verified the required instruction, prompt and memory files exist in the repository.
 Files changed: `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.

@@ -1,12 +1,12 @@
 # HarvestRail Progress
 
 ## RESUME HERE
-- **Current phase:** Phase 2 - Landing page and routing
-- **Last completed task:** 1.5 - Existing friendly Anchor error mapping verified
-- **Exact next action:** Task 2.1: add `/` landing routing, keep `/app` for the dApp, and add Vercel rewrites.
-- **Files currently being edited:** `src/main.tsx`, `src/App.tsx`, `vercel.json`, landing-page components
-- **How to verify the last change:** Run lint/build/unit tests and confirm `/` and `/app` routes are both reachable.
-- **Blockers:** No block; implement the landing page and routing from the master prompt.
+- **Current phase:** Phase 3 - ElevenLabs integration
+- **Last completed task:** 2.3 - Existing guided role flow verified; landing route and Vercel routing complete
+- **Exact next action:** Task 3.1: add serverless `/api/transcribe` and `/api/speak` routes with ElevenLabs server-only keys and security controls.
+- **Files currently being edited:** `api/transcribe.ts`, `api/speak.ts`, ElevenLabs client/voice components
+- **How to verify the last change:** `npm run lint`, `npm run build`, unit tests and local `/` `/app` route checks pass.
+- **Blockers:** ElevenLabs API key and voice ID require human configuration; missing keys must produce honest unavailable UI.
 
 ## Roadmap
 
@@ -23,9 +23,9 @@
 - [x] 1.5 Add friendly mapping for program error codes.
 
 **Phase 2 - Landing page and routing (P0)**
-- [ ] 2.1 Add `/`, `/app` routing and Vercel rewrites.
-- [ ] 2.2 Build the landing page, SEO, Open Graph and themes.
-- [ ] 2.3 Add the guided role flow and progress UI.
+- [x] 2.1 Add `/`, `/app` routing and Vercel rewrites.
+- [x] 2.2 Build the landing page, SEO, Open Graph and themes.
+- [x] 2.3 Add the guided role flow and progress UI.
 
 **Phase 3 - ElevenLabs integration (P0)**
 - [ ] 3.1 Add `/api/transcribe` and `/api/speak`.
