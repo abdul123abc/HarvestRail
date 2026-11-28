@@ -68,6 +68,13 @@ Verified by: `npm test` passed 30/30; `npm run lint` passed; `npm run build` pas
 Decisions: Keep live ElevenLabs/Firecrawl verification and credentials as human-dependent work.
 Next: Commit this checkpoint locally and stop for human deployment actions.
 
+### 2026-11-28T22:00:00Z | Live verification | Post-push
+Did: Verified PR #1 is merged, live `/` and `/app` return HTTP 200, live market-price returns a labelled fixture, and live ElevenLabs routes return HTTP 503 when API configuration is missing.
+Files changed: No feature files changed.
+Verified by: `curl` checks against `https://harvest-rail.vercel.app/`, `/app`, `/api/market-price`, `/api/transcribe`, and `/api/speak`; `gh pr view 1` confirmed merge commit `ec7565c63fb424da06df4e182992fe14e9d47b2d`.
+Decisions: Do not claim live ElevenLabs or Firecrawl output; only missing-key/fixture fallback behavior is verified.
+Next: Human adds credentials and approved source URLs, records the demo video and submits the hackathon entry.
+
 ### 2026-11-28T18:21:00Z | Phase 0 | Task 0.1
 Did: Verified the required instruction, prompt and memory files exist in the repository.
 Files changed: `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.

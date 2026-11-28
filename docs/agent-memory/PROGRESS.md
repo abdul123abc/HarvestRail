@@ -1,11 +1,11 @@
 # HarvestRail Progress
 
 ## RESUME HERE
-- **Current phase:** Phase 7 complete checkpoint
-- **Last completed task:** API fallback tests and final test script completed
-- **Exact next action:** Commit the checkpoint, then resume only for human-dependent deployment/live validation.
+- **Current phase:** Live verification complete checkpoint
+- **Last completed task:** Live Vercel route/API verification completed
+- **Exact next action:** Resume only for human-dependent credentials, approved source URLs, demo video and submission.
 - **Files currently being edited:** Memory files only
-- **How to verify the last change:** `npm test` passed 30/30; `npm run lint` and `npm run build` passed.
+- **How to verify the last change:** Live `/` and `/app` returned 200; market-price returned a labelled fixture; ElevenLabs routes returned honest 503 missing-key responses.
 - **Blockers:** Human actions remain for credentials, approved live source URLs, redeploy decision, video and submission.
 
 ## Roadmap
