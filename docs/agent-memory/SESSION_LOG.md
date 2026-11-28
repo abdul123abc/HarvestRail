@@ -40,6 +40,13 @@ Verified by: `npm run lint` passed; `npm run build` passed; `npx tsx --test src/
 Decisions: Used history pathname routing with no client router dependency. Kept `/app` for the dApp and made `/` the landing page.
 Next: Implement Phase 3 task 3.1 ElevenLabs serverless routes.
 
+### 2026-11-28T18:38:00Z | Phase 3 | Tasks 3.1-3.4
+Did: Added ElevenLabs Edge routes, multipart transcription, fixed-template text-to-speech, voice batch entry, Hear it confirmation, voice receipts and 20 batch-speech parser unit tests.
+Files changed: `api/_elevenlabs.ts`, `api/transcribe.ts`, `api/speak.ts`, `src/components/VoiceInput.tsx`, `src/components/VoiceReceipt.tsx`, `src/lib/parseBatchSpeech.ts`, `src/lib/parseBatchSpeech.test.ts`, `src/components/RoleViews.tsx`.
+Verified by: 20/20 speech parser tests and 6/6 Anchor tests passed; `npm run lint` and `npm run build` passed.
+Decisions: ElevenLabs language support is not claimed. Missing keys return honest unavailable states. TTS is limited to fixed templates.
+Next: Implement Phase 4 fair-price route and UI.
+
 ### 2026-11-28T18:21:00Z | Phase 0 | Task 0.1
 Did: Verified the required instruction, prompt and memory files exist in the repository.
 Files changed: `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.

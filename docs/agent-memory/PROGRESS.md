@@ -1,12 +1,12 @@
 # HarvestRail Progress
 
 ## RESUME HERE
-- **Current phase:** Phase 3 - ElevenLabs integration
-- **Last completed task:** 2.3 - Existing guided role flow verified; landing route and Vercel routing complete
-- **Exact next action:** Task 3.1: add serverless `/api/transcribe` and `/api/speak` routes with ElevenLabs server-only keys and security controls.
-- **Files currently being edited:** `api/transcribe.ts`, `api/speak.ts`, ElevenLabs client/voice components
-- **How to verify the last change:** `npm run lint`, `npm run build`, unit tests and local `/` `/app` route checks pass.
-- **Blockers:** ElevenLabs API key and voice ID require human configuration; missing keys must produce honest unavailable UI.
+- **Current phase:** Phase 4 - Firecrawl fair-price integration
+- **Last completed task:** 3.4 - ElevenLabs routes, voice batch entry and 20 parser tests verified
+- **Exact next action:** Task 4.1: add `/api/market-price` using public source URLs, caching and labelled honest fallback.
+- **Files currently being edited:** `api/market-price.ts`, `src/config/sources.ts`, fair-price UI component
+- **How to verify the last change:** Phase 3 validation passed: 20 parser tests, 6 Anchor tests, lint and build.
+- **Blockers:** Firecrawl API key and approved source URLs require human configuration; the route must fall back honestly when unavailable.
 
 ## Roadmap
 
@@ -28,10 +28,10 @@
 - [x] 2.3 Add the guided role flow and progress UI.
 
 **Phase 3 - ElevenLabs integration (P0)**
-- [ ] 3.1 Add `/api/transcribe` and `/api/speak`.
-- [ ] 3.2 Add voice batch entry with confirmation.
-- [ ] 3.3 Add spoken confirmations and voice receipts.
-- [ ] 3.4 Implement `parseBatchSpeech()` with 20+ unit tests.
+- [x] 3.1 Add `/api/transcribe` and `/api/speak`.
+- [x] 3.2 Add voice batch entry with confirmation.
+- [x] 3.3 Add spoken confirmations and voice receipts.
+- [x] 3.4 Implement `parseBatchSpeech()` with 20+ unit tests.
 
 **Phase 4 - Firecrawl integration (P0/P1)**
 - [ ] 4.1 Add `/api/market-price`.
