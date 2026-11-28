@@ -1,12 +1,12 @@
 # HarvestRail Progress
 
 ## RESUME HERE
-- **Current phase:** Phase 0 - Scaffold memory and audit
-- **Last completed task:** 0.3 - Phase 0 memory and audit checkpoint prepared
-- **Exact next action:** Begin Phase 1, task 1.1: inspect and, if needed, complete the Anchor program client with exact PDA seeds and instruction coverage.
-- **Files currently being edited:** None after the checkpoint commit
-- **How to verify the last change:** `npm run lint`, `npm run build`, and `npx tsx --test src/lib/programClient.test.ts` all pass; devnet program account check returned executable true.
-- **Blockers:** Anchor CLI unavailable; use existing frontend/program client work and document deployment steps for the human.
+- **Current phase:** Phase 2 - Landing page and routing
+- **Last completed task:** 1.5 - Existing friendly Anchor error mapping verified
+- **Exact next action:** Task 2.1: add `/` landing routing, keep `/app` for the dApp, and add Vercel rewrites.
+- **Files currently being edited:** `src/main.tsx`, `src/App.tsx`, `vercel.json`, landing-page components
+- **How to verify the last change:** Run lint/build/unit tests and confirm `/` and `/app` routes are both reachable.
+- **Blockers:** No block; implement the landing page and routing from the master prompt.
 
 ## Roadmap
 
@@ -16,11 +16,11 @@
 - [x] 0.3 Commit the audit and roadmap checkpoint.
 
 **Phase 1 - Make the demo real on devnet (P0)**
-- [ ] 1.1 Create the Anchor program client using the IDL and exact PDA seeds.
-- [ ] 1.2 Make devnet the default and remove/hide Ledger and Memo transaction paths.
-- [ ] 1.3 Add the Program not configured banner and exact deployment steps.
-- [ ] 1.4 Detect network/account/balance issues and refetch accounts after transactions.
-- [ ] 1.5 Add friendly mapping for program error codes.
+- [x] 1.1 Create the Anchor program client using the IDL and exact PDA seeds.
+- [x] 1.2 Make devnet the default and remove/hide Ledger and Memo transaction paths.
+- [x] 1.3 Add the Program not configured banner and exact deployment steps.
+- [x] 1.4 Detect network/account/balance issues and refetch accounts after transactions.
+- [x] 1.5 Add friendly mapping for program error codes.
 
 **Phase 2 - Landing page and routing (P0)**
 - [ ] 2.1 Add `/`, `/app` routing and Vercel rewrites.

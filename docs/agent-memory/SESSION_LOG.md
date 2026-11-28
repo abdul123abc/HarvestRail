@@ -19,6 +19,20 @@ Verified by: Pending `git status` review and local commit command.
 Decisions: Mark Phase 0 complete only after the local checkpoint commit exists.
 Next: Review the diff, commit locally, then begin Phase 1 task 1.1.
 
+### 2026-11-28T18:28:00Z | Phase 1 | Task 1.1
+Did: Verified the existing programClient implementation exports functions for all 13 Anchor instructions and exact registry, actor, batch, order and vault PDA derivations.
+Files changed: `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.
+Verified by: `npx tsx --test src/lib/programClient.test.ts` passed all 6 tests, including all 13 instruction serializations and exact PDA seed checks.
+Decisions: No code change was needed for task 1.1 because the implementation already satisfies the task.
+Next: Verify task 1.2 and remove or hide any remaining Ledger/Memo/default-mode paths.
+
+### 2026-11-28T18:30:00Z | Phase 1 | Tasks 1.2-1.5
+Did: Verified devnet/live Anchor behavior, off-by-default practice mode, no Memo or Ledger transaction substitute, IDL status banner, wrong-network and low-balance banners, post-transaction account refresh, and friendly error mapping.
+Files changed: `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.
+Verified by: Repository search found no Memo transaction path; `npx tsx --test src/lib/programClient.test.ts` passed 6/6; `npm run lint` and `npm run build` pass.
+Decisions: Marked existing implementation complete for these tasks because the deployed ID and IDL are present. Deployment is still an unresolved human action if a new redeploy is required.
+Next: Begin Phase 2 routing and landing-page implementation.
+
 ### 2026-11-28T18:21:00Z | Phase 0 | Task 0.1
 Did: Verified the required instruction, prompt and memory files exist in the repository.
 Files changed: `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.
