@@ -7,9 +7,9 @@
 - Next: Use HUMAN_TODO.md for live deployment verification.
 
 ## K2 - Deployment and API configuration are unavailable to the agent
-- Status: Awaiting human
-- Evidence: No verified runtime credentials or live deployment state are recorded.
-- What to try next: Continue repository-only implementation and document exact human steps.
+- Status: Partially verified; credentials awaiting human
+- Evidence: Live routes are deployed. ElevenLabs routes return 503 because API configuration is missing. Market-price returns a labelled fixture. No runtime credentials are available.
+- What to try next: Add Vercel environment variables and then verify the real ElevenLabs and Firecrawl paths.
 
 ## K3 - Normal npm install has an existing peer-dependency conflict
 - Status: Fixed
