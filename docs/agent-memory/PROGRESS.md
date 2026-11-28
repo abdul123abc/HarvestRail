@@ -1,12 +1,12 @@
 # HarvestRail Progress
 
 ## RESUME HERE
-- **Current phase:** Live verification complete checkpoint
-- **Last completed task:** Landing-page visual redesign completed
-- **Exact next action:** Run visual and build verification, then resume only for human-dependent credentials, approved source URLs, demo video and submission.
-- **Files currently being edited:** Memory files only
-- **How to verify the last change:** `npm test`, `npm run lint`, and `npm run build` pass; local browser preview shows real batch/inspector imagery and animated editorial sections.
-- **Blockers:** Human actions remain for credentials, approved live source URLs, redeploy decision, video and submission.
+- **Current phase:** Initial Figma Make import setup complete
+- **Last completed task:** Added and verified bootstrap, static deploy, and static deploy-preview lifecycle scripts.
+- **Exact next action:** Resume only for human-dependent sponsor credentials, approved live source URLs, program redeploy decision, demo video, and submission.
+- **Files currently being edited:** None
+- **How to verify the last change:** `figma make verify-bootstrap`, `figma make verify-deploy`, and `figma make verify-deploy-preview` all pass; `npm test` and `npm run lint` pass through the pinned mise toolchain.
+- **Blockers:** No Figma setup blocker. Human actions remain for optional sponsor credentials, approved live source URLs, redeploy decision, video and submission.
 
 ## Roadmap
 

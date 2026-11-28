@@ -88,3 +88,16 @@ Files changed: `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.m
 Verified by: A repository glob found `AGENTS.md`, both `.github` instruction/prompt locations and all six `docs/agent-memory` files.
 Decisions: Mark task 0.1 complete and begin task 0.2 without re-creating memory files.
 Next: Audit repository structure, package scripts, dependencies, Anchor program and IDL, tests, README, environment example and build.
+### 2026-11-28 | Initial Figma Make setup | Bootstrap scripts
+Did: Audited active environment-variable reads and added npm install plus supervised Vite dev scripts with dependency restart configuration.
+Files changed: `.figma/make/install`, `.figma/make/dev`, `.figma/make/dev.json`, `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.
+Verified by: UNVERIFIED - `figma make verify-bootstrap` is the next action.
+Decisions: Sponsor API keys are optional for the active Make preview because the app has explicit unavailable/fixture fallbacks; no environment-variable request was issued.
+Next: Mark scripts executable and run bootstrap verification.
+
+### 2026-11-28 | Initial Figma Make setup | Verification complete
+Did: Verified bootstrap, audited install/dev lifecycle logs, and added static deploy plus deploy-preview scripts using Vite's `dist` output and the static adapter.
+Files changed: `.figma/make/install`, `.figma/make/dev`, `.figma/make/dev.json`, `.figma/make/deploy`, `.figma/make/deploy-preview`, `.figma/make/deploy.json`, `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.
+Verified by: `figma make verify-bootstrap`, `figma make verify-deploy`, and `figma make verify-deploy-preview` passed; `npm test` passed 30/30 and `npm run lint` passed through `MISE_CONFIG_FILE=.figma/make/mise.toml mise exec`.
+Decisions: Use npm because the documented workflow and committed `package-lock.json` are authoritative; deploy the Vite `dist` directory with the static adapter. Keep sponsor credentials optional because existing fallback behavior preserves the primary preview.
+Next: Resume only for the remaining human-dependent deployment credentials, approved source URLs, program redeploy decision, demo video, and submission.
