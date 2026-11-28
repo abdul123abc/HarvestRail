@@ -1,0 +1,27 @@
+### 2026-11-28T18:19:20Z | Phase 0 | Task 0.1
+Did: Created the repository instruction files, reusable prompts, and initial agent-memory structure.
+Files changed: `AGENTS.md`, `.github/copilot-instructions.md`, `.github/prompts/resume.prompt.md`, `.github/prompts/checkpoint.prompt.md`, `docs/agent-memory/README.md`, `docs/agent-memory/PROJECT_CONTEXT.md`, `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`, `docs/agent-memory/DECISIONS.md`, `docs/agent-memory/HUMAN_TODO.md`, `docs/agent-memory/KNOWN_ISSUES.md`.
+Verified by: UNVERIFIED - required files were created, but this entry will be finalized after existence checks.
+Decisions: Keep all unverified program and deployment facts out of memory until audited.
+Next: Verify task 0.1 files, then execute task 0.2.
+
+### 2026-11-28T18:24:00Z | Phase 0 | Task 0.2
+Did: Audited repository structure, package scripts, Anchor program, IDL, tests, README, environment example, transaction paths and build behavior.
+Files changed: `docs/agent-memory/PROJECT_CONTEXT.md`, `docs/agent-memory/KNOWN_ISSUES.md`, `docs/agent-memory/DECISIONS.md`, `docs/agent-memory/HUMAN_TODO.md`.
+Verified by: `npm install --legacy-peer-deps --no-audit --no-fund` succeeded; `npm run lint` passed; `npm run build` passed; `npx tsx --test src/lib/programClient.test.ts` passed 6/6; devnet RPC returned an executable account for program ID `9z6trZSUyzUecKa4NuCBBjhNR89o2dZQsCjQzZc38rbW`; `anchor --version` was unavailable.
+Decisions: Recorded normal npm install as a peer-dependency issue and legacy-peer-deps as an audited workaround. Confirmed devnet Anchor calls and off-by-default practice mode. Recorded missing API routes and missing ElevenLabs/Firecrawl integrations.
+Next: Complete task 0.3 by refreshing the checkpoint and making a local commit.
+
+### 2026-11-28T18:26:00Z | Phase 0 | Task 0.3
+Did: Refreshed PROGRESS.md, the RESUME HERE block and roadmap status for the completed Phase 0 audit.
+Files changed: `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.
+Verified by: Pending `git status` review and local commit command.
+Decisions: Mark Phase 0 complete only after the local checkpoint commit exists.
+Next: Review the diff, commit locally, then begin Phase 1 task 1.1.
+
+### 2026-11-28T18:21:00Z | Phase 0 | Task 0.1
+Did: Verified the required instruction, prompt and memory files exist in the repository.
+Files changed: `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.
+Verified by: A repository glob found `AGENTS.md`, both `.github` instruction/prompt locations and all six `docs/agent-memory` files.
+Decisions: Mark task 0.1 complete and begin task 0.2 without re-creating memory files.
+Next: Audit repository structure, package scripts, dependencies, Anchor program and IDL, tests, README, environment example and build.
