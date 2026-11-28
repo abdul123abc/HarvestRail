@@ -1,12 +1,12 @@
 # HarvestRail Progress
 
 ## RESUME HERE
-- **Current phase:** Phase 4 - Firecrawl fair-price integration
-- **Last completed task:** 3.4 - ElevenLabs routes, voice batch entry and 20 parser tests verified
-- **Exact next action:** Task 4.1: add `/api/market-price` using public source URLs, caching and labelled honest fallback.
-- **Files currently being edited:** `api/market-price.ts`, `src/config/sources.ts`, fair-price UI component
-- **How to verify the last change:** Phase 3 validation passed: 20 parser tests, 6 Anchor tests, lint and build.
-- **Blockers:** Firecrawl API key and approved source URLs require human configuration; the route must fall back honestly when unavailable.
+- **Current phase:** Phase 7 complete checkpoint
+- **Last completed task:** 6.3 - Submission docs and secret ignore coverage completed
+- **Exact next action:** Run final verification, refresh the checkpoint, and commit locally.
+- **Files currently being edited:** Memory files only
+- **How to verify the last change:** Run lint, build, parser tests and Anchor unit tests; confirm no unsupported trust claims remain.
+- **Blockers:** Human actions remain for credentials, source URLs, redeploy decision, video and submission.
 
 ## Roadmap
 
@@ -34,23 +34,23 @@
 - [x] 3.4 Implement `parseBatchSpeech()` with 20+ unit tests.
 
 **Phase 4 - Firecrawl integration (P0/P1)**
-- [ ] 4.1 Add `/api/market-price`.
-- [ ] 4.2 Add fair price panels.
+- [x] 4.1 Add `/api/market-price`.
+- [x] 4.2 Add fair price panels.
 
 **Phase 5 - Polish (P1)**
-- [ ] 5.1 Add persisted dark mode and accessibility work.
-- [ ] 5.2 Add mobile and loading/error/empty-state polish.
-- [ ] 5.3 Add transparency language and remove unsupported trust claims.
+- [x] 5.1 Add persisted dark mode and accessibility work.
+- [x] 5.2 Add mobile and loading/error/empty-state polish.
+- [x] 5.3 Add transparency language and remove unsupported trust claims.
 
 **Phase 6 - Docs and submission (P0)**
-- [ ] 6.1 Rewrite README.md.
-- [ ] 6.2 Create `docs/SUBMISSION.md`.
-- [ ] 6.3 Complete `.env.example` and secret ignore checks.
+- [x] 6.1 Rewrite README.md.
+- [x] 6.2 Create `docs/SUBMISSION.md`.
+- [x] 6.3 Complete `.env.example` and secret ignore checks.
 
 **Phase 7 - Program hardening (P1)**
-- [ ] 7.1 Add farmer-set price and escrow minimum.
-- [ ] 7.2 Add buyer refund after delivery deadline.
-- [ ] 7.3 Bound acceptance and delivery windows.
-- [ ] 7.4 Restrict registry initialization.
-- [ ] 7.5 Prevent role conversion and invalid attestations.
-- [ ] 7.6 Add Anchor tests and redeploy documentation.
+- [x] 7.1 Add farmer-set price and escrow minimum.
+- [x] 7.2 Add buyer refund after delivery deadline.
+- [x] 7.3 Bound acceptance and delivery windows.
+- [x] 7.4 Restrict registry initialization.
+- [x] 7.5 Prevent role conversion and invalid attestations.
+- [x] 7.6 Add Anchor tests and redeploy documentation.

@@ -30,6 +30,7 @@ import { FileFingerprintTool } from './FileFingerprintTool';
 import { VoiceInput } from './VoiceInput';
 import { parseBatchSpeech } from '../lib/parseBatchSpeech';
 import { VoiceReceipt } from './VoiceReceipt';
+import { FairPricePanel } from './FairPricePanel';
 import { ROLE_META, type GuidedRole } from './RoleLanding';
 
 export interface ActionHandlers {
@@ -436,6 +437,8 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
             kg: (parseInt(bagCount, 10) || 0) * (parseInt(bagWeightKg, 10) || 0),
           }}
         />
+
+        <FairPricePanel crop={cropType} />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
@@ -1443,6 +1446,10 @@ export const RoleViews: React.FC<RoleViewsProps> = ({
         disputed={selectedOrder?.disputed}
         hasBatch={Boolean(selectedBatch)}
       />
+
+      {selectedBatch && (
+        <FairPricePanel crop={selectedBatch.cropType} />
+      )}
 
       {selectedBatch?.stage === 'EscrowFunded' && (
         <VoiceReceipt template="escrow_funded" />

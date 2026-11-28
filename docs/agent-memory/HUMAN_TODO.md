@@ -3,6 +3,7 @@
 - [ ] Deploy or verify the Anchor program on devnet
   - Why: The app needs a real deployed program ID and source-of-truth on-chain instructions.
   - Steps: Install Anchor CLI. Use the existing Solana keypair, run `anchor keys sync`, `anchor build`, `anchor test`, then `anchor deploy --provider.cluster devnet` if redeployment is needed. The current deployed program ID already exists and matches `Anchor.toml`, `declare_id!`, the frontend IDL and README.
+  - Redeploy follow-up: A redeploy would require copying the new IDL, updating `declare_id!`, `Anchor.toml`, `VITE_PROGRAM_ID`, and Vercel environment configuration.
 - [ ] Add Vercel environment variables
   - Why: Sponsor APIs and the deployed program ID must be configured for the live app.
   - Steps: Add `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `FIRECRAWL_API_KEY`, and `VITE_PROGRAM_ID` in Vercel.

@@ -47,6 +47,13 @@ Verified by: 20/20 speech parser tests and 6/6 Anchor tests passed; `npm run lin
 Decisions: ElevenLabs language support is not claimed. Missing keys return honest unavailable states. TTS is limited to fixed templates.
 Next: Implement Phase 4 fair-price route and UI.
 
+### 2026-11-28T18:42:00Z | Phases 4-7 | Submission checkpoint
+Did: Added Firecrawl market-price route, cache and MAD fallback logic; added fair-price UI; completed README, submission guide, environment names and secret ignore rules; verified existing dark/mobile/transparency and program-hardening implementation.
+Files changed: `api/market-price.ts`, `src/config/sources.ts`, `src/components/FairPricePanel.tsx`, `src/components/RoleViews.tsx`, `README.md`, `docs/SUBMISSION.md`, `.env.example`, `.gitignore`, memory files.
+Verified by: 20/20 parser tests and 6/6 Anchor tests passed; `npm run lint` and `npm run build` passed; repository search found no `tamper-proof` or `trustless` claims.
+Decisions: Mark source URLs, API credentials, redeployment and demo video as human TODO items rather than inventing values.
+Next: Run final verification and commit the submission checkpoint locally.
+
 ### 2026-11-28T18:21:00Z | Phase 0 | Task 0.1
 Did: Verified the required instruction, prompt and memory files exist in the repository.
 Files changed: `docs/agent-memory/PROGRESS.md`, `docs/agent-memory/SESSION_LOG.md`.

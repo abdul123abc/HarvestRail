@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+keys/
+*.json.keypair
+*.keypair

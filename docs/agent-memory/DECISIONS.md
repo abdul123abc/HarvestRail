@@ -17,3 +17,9 @@
 - Decision: The Phase 0 build used `npm install --legacy-peer-deps --no-audit --no-fund` because normal npm install conflicts on Vite/esbuild peers.
 - Reason: It allowed the existing repository to install and verify without changing dependency versions speculatively.
 - Alternatives rejected: Changing Vite or esbuild versions without a separate compatibility decision.
+
+## D4 - Default to English and honest voice fallback
+- Date: 2026-11-28
+- Decision: ElevenLabs speech features are implemented for English-first use, and no Hausa, Yoruba or Nigerian Pidgin support is claimed.
+- Reason: Local-language support was not tested.
+- Alternatives rejected: Claiming language support based only on provider model availability.
